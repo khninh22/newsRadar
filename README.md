@@ -1,6 +1,6 @@
 # News Radar
 
-Gom tin lỗ hổng, AI, công nghệ và ưu đãi từ 39 luồng tin, tóm tắt sang tiếng Việt và báo tin đáng chú ý về Telegram của bạn.
+Gom tin lỗ hổng, AI, công nghệ và ưu đãi từ 37 luồng tin, tóm tắt sang tiếng Việt và báo tin đáng chú ý về Telegram của bạn.
 
 Trang web chứa mọi tin, có lọc và tìm kiếm. Xem [thiết kế](docs/superpowers/specs/2026-12-20-news-radar-design.md), kế hoạch [giai đoạn 1](docs/superpowers/plans/2026-12-20-news-radar-phase-1.md) và [giai đoạn 2](docs/superpowers/plans/2026-12-21-news-radar-phase-2.md).
 

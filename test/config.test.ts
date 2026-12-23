@@ -13,9 +13,9 @@ function tempFile(content: string): string {
 test('the shipped source list is complete and unique', () => {
   const sources = loadSources('sources.yaml');
   const count = (category: string) => sources.filter((s) => s.category === category).length;
-  expect(sources).toHaveLength(39);
-  expect(new Set(sources.map((s) => s.id)).size).toBe(39);
-  expect([count('security'), count('ai'), count('tech'), count('deal')]).toEqual([10, 8, 7, 14]);
+  expect(sources).toHaveLength(37);
+  expect(new Set(sources.map((s) => s.id)).size).toBe(37);
+  expect([count('security'), count('ai'), count('tech'), count('deal')]).toEqual([9, 8, 7, 13]);
 });
 
 test('a duplicate source id is rejected by name', () => {

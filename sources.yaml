@@ -15,7 +15,6 @@
 - { id: securityweek, name: SecurityWeek, type: rss, category: security, interval_minutes: 10, trust: 2, url: "https://www.securityweek.com/feed/" }
 - { id: aikido, name: Aikido, type: rss, category: security, interval_minutes: 10, trust: 2, url: "https://www.aikido.dev/blog/rss.xml" }
 - { id: darkreading, name: Dark Reading, type: rss, category: security, interval_minutes: 10, trust: 2, url: "https://www.darkreading.com/rss.xml" }
-- { id: theregister_security, name: The Register, type: rss, category: security, interval_minutes: 10, trust: 2, url: "https://www.theregister.com/security/headlines.atom" }
 
 # --- AI ---
 - { id: openai, name: OpenAI, type: rss, category: ai, interval_minutes: 15, trust: 3, url: "https://openai.com/news/rss.xml" }
@@ -42,7 +41,6 @@
 - { id: ozbargain_hosting, name: OzBargain, type: rss, category: deal, interval_minutes: 10, trust: 2, url: "https://www.ozbargain.com.au/tag/cloud-hosting/feed" }
 - { id: ozbargain_software, name: OzBargain, type: rss, category: deal, interval_minutes: 10, trust: 2, url: "https://www.ozbargain.com.au/tag/software/feed" }
 - { id: v2ex_deals, name: V2EX Deals, type: rss, category: deal, interval_minutes: 10, trust: 1, url: "https://www.v2ex.com/feed/deals.xml" }
-- { id: hotukdeals_software, name: HotUKDeals, type: rss, category: deal, interval_minutes: 10, trust: 1, url: "https://www.hotukdeals.com/rss/tag/software" }
 - { id: openrouter_free, name: OpenRouter, type: openrouter_free, category: deal, interval_minutes: 10, trust: 3, url: "https://openrouter.ai/api/v1/models" }
 - { id: vercel, name: Vercel, type: rss, category: deal, interval_minutes: 10, trust: 3, url: "https://vercel.com/atom", only: [free, credit, credits, "% off", discount, "price reduction", "price cut", "lower prices", promo, promotion, bundle, giveaway, "no cost", "$"] }
 - { id: cloudflare_changelog, name: Cloudflare Changelog, type: rss, category: deal, interval_minutes: 60, trust: 3, url: "https://developers.cloudflare.com/changelog/rss/developer-platform.xml", only: [free, credit, credits, "% off", discount, "price reduction", "price cut", "lower prices", promo, promotion, bundle, giveaway, "no cost", "$"] }
