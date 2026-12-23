@@ -9,7 +9,8 @@ import { backup } from './backup.ts';
 import { addressNews, addWebCommands, COMMANDS, onlyChat } from './commands.ts';
 import { loadConfig, loadSources } from './config.ts';
 import { type CycleDeps, runCycle, statsText } from './cycle.ts';
-import { openDb, prune } from './db.ts';
+import { type Db, openDb, prune } from './db.ts';
+import { mergeAllTwins } from './twins.ts';
 import { createHttp } from './http.ts';
 import { type Messenger, recordFeedback } from './notify.ts';
 import { createMessenger } from './telegram.ts';
@@ -18,6 +19,14 @@ import { startWeb } from './web/server.ts';
 const root = join(import.meta.dirname, '..');
 const once = process.argv.includes('--once');
 const dryRun = process.argv.includes('--dry-run');
+
+/** Stories answered before the radar joined doubles are gone through once. */
+function joinOldDoubles(db: Db): void {
+  if (db.prepare("SELECT 1 FROM settings WHERE name = 'doubles_joined'").get()) return;
+  const joined = mergeAllTwins(db);
+  db.prepare("INSERT INTO settings (name, value) VALUES ('doubles_joined', ?)").run(String(joined));
+  log(`Đã gộp ${joined} tin trùng cũ.`);
+}
 
 const log = (message: string) => console.log(`${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} ${message}`);
 
@@ -117,6 +126,7 @@ async function main(): Promise<void> {
   }
 
   prune(db, Date.now(), config.retention_days);
+  joinOldDoubles(db);
   const web = startWeb({ db, sources, config, now: Date.now, log, open: Boolean(webUrl) }, config.web.port);
   const saveCopy = async () => {
     try {

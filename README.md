@@ -1,6 +1,6 @@
 # News Radar
 
-Gom tin lỗ hổng, AI, công nghệ và ưu đãi từ 37 luồng tin, tóm tắt sang tiếng Việt và báo tin đáng chú ý về Telegram của bạn.
+Gom tin lỗ hổng, AI, công nghệ và ưu đãi từ 39 luồng tin, tóm tắt sang tiếng Việt và báo tin đáng chú ý về Telegram của bạn.
 
 Trang web chứa mọi tin, có lọc và tìm kiếm. Xem [thiết kế](docs/superpowers/specs/2026-12-20-news-radar-design.md), kế hoạch [giai đoạn 1](docs/superpowers/plans/2026-12-20-news-radar-phase-1.md) và [giai đoạn 2](docs/superpowers/plans/2026-12-21-news-radar-phase-2.md).
 
@@ -27,6 +27,8 @@ Xem trang Limits trong tài khoản Groq và sửa hạn mức trong `config.yam
 - Dải lịch trên danh sách cho xem từng ngày: bấm một ngày để lọc, bấm lại để bỏ. Số nhỏ là số tin của ngày đó.
 - Bấm dấu trang để lưu một tin: tin đã lưu không bị xóa sau 90 ngày. Tin đã mở sẽ mờ đi.
 - Lá cờ dưới giờ đăng nghĩa là AI chấm tin quan trọng 4/5, cờ đỏ là 5/5.
+- Tin AI chấm 1/5 hoặc 2/5 (bài ý kiến, chuyện bên lề) không hiện trong danh sách. Bật công tắc **Tin nhỏ** để xem cả chúng. Tìm kiếm và mục Đã lưu luôn hiện mọi tin.
+- Nhiều nguồn đưa cùng một sự kiện thì radar gộp thành một tin, phần "Nguồn đưa tin" liệt kê từng bài.
 - Trang đang mở tự xem có tin mới mỗi 5 phút và hiện nút để tải.
 - Phím tắt trên màn hình rộng: `/` tìm kiếm, `j` và `k` chuyển tin, `s` lưu, `Esc` đóng tin.
 - Lần chạy đầu chỉ lưu tin cũ, **không báo gì**. Từ đó trở đi có tin mới đáng chú ý là báo ngay.

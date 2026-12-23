@@ -14,6 +14,8 @@
 - { id: sans_isc, name: SANS ISC, type: rss, category: security, interval_minutes: 10, trust: 2, url: "https://isc.sans.edu/rssfeed_full.xml", block: [Stormcast] }
 - { id: securityweek, name: SecurityWeek, type: rss, category: security, interval_minutes: 10, trust: 2, url: "https://www.securityweek.com/feed/" }
 - { id: aikido, name: Aikido, type: rss, category: security, interval_minutes: 10, trust: 2, url: "https://www.aikido.dev/blog/rss.xml" }
+- { id: therecord, name: The Record, type: rss, category: security, interval_minutes: 10, trust: 2, url: "https://therecord.media/feed" }
+- { id: cyberscoop, name: CyberScoop, type: rss, category: security, interval_minutes: 10, trust: 2, url: "https://cyberscoop.com/feed/" }
 - { id: darkreading, name: Dark Reading, type: rss, category: security, interval_minutes: 10, trust: 2, url: "https://www.darkreading.com/rss.xml" }
 
 # --- AI ---

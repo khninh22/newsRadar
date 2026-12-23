@@ -55,7 +55,7 @@ test('a GitHub advisory shows its CVE when it has one', async () => {
 
 test('a paper uses the day it was listed', async () => {
   const body = JSON.stringify([
-    { paper: { id: '2612.1', title: 'Paper', summary: 'Sum', publishedAt: '2026-12-01T00:00:00Z', submittedOnDailyAt: '2026-12-18T00:00:00Z' } },
+    { paper: { id: '2612.1', title: 'Paper', summary: 'Sum', publishedAt: '2026-12-01T00:00:00Z', submittedOnDailyAt: '2026-12-18T00:00:00Z', upvotes: 40 } },
   ]);
   expect(await parseItems(source({ type: 'hf_papers' }), body)).toEqual([
     { title: 'Paper', url: 'https://huggingface.co/papers/2612.1', excerpt: 'Sum', publishedAt: Date.UTC(2026, 11, 18) },
@@ -129,4 +129,10 @@ test('an entry with a date that is no date is kept as undated', async () => {
     ['Odd', null],
     ['Good', Date.UTC(2026, 11, 19, 8)],
   ]);
+});
+
+test('papers with few votes are left out until they have gathered enough', async () => {
+  const paper = (id: string, upvotes?: number) => ({ paper: { id, title: `Paper ${id}`, summary: 'Sum', submittedOnDailyAt: '2026-12-18T00:00:00Z', upvotes } });
+  const body = JSON.stringify([paper('1', 19), paper('2', 20), paper('3')]);
+  expect((await parseItems(source({ type: 'hf_papers' }), body)).map((found) => found.url)).toEqual(['https://huggingface.co/papers/2']);
 });

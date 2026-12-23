@@ -137,6 +137,7 @@ function Toolbar({ filter, total, summaries }: { filter: Filter; total: number; 
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         {filter.category === 'deal' && filter.view !== 'saved' ? <Switch checked={filter.expired} onCheckedChange={(expired) => void go(listHref(filter, { expired }))} label="Hết hạn" /> : null}
+        <Switch checked={filter.minor} onCheckedChange={(minor) => void go(listHref(filter, { minor }))} label="Tin nhỏ" />
         <Switch checked={summaries} onCheckedChange={setSummaries} label="Tóm tắt" />
         <Tabs value={filter.sort} onValueChange={(sort) => void go(listHref(filter, { sort }))} variant="segment">
           <TabsList aria-label="Sắp xếp">

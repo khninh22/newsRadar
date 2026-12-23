@@ -66,8 +66,11 @@ const advisorySchema = z
   )
   .nonempty();
 
+/** About fifty papers are listed a day. Readers vote on them, and only one in five gets this many. */
+const MIN_PAPER_VOTES = 20;
+
 const papersSchema = z
-  .array(z.object({ paper: z.object({ id: z.string(), title: z.string(), summary: z.string().nullish(), submittedOnDailyAt: z.string().nullish() }) }))
+  .array(z.object({ paper: z.object({ id: z.string(), title: z.string(), summary: z.string().nullish(), submittedOnDailyAt: z.string().nullish(), upvotes: z.number().nullish() }) }))
   .nonempty();
 
 const modelsSchema = z.object({
@@ -107,7 +110,10 @@ const PARSERS: Record<SourceType, (body: string) => RawItem[] | Promise<RawItem[
       publishedAt: toTime(a.github_reviewed_at ?? a.published_at),
     })),
   hf_papers: (body) =>
-    papersSchema.parse(JSON.parse(body)).map(({ paper }) => ({
+    papersSchema
+      .parse(JSON.parse(body))
+      .filter(({ paper }) => (paper.upvotes ?? 0) >= MIN_PAPER_VOTES)
+      .map(({ paper }) => ({
       title: paper.title,
       url: `https://huggingface.co/papers/${paper.id}`,
       excerpt: paper.summary ?? '',

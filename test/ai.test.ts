@@ -268,7 +268,7 @@ describe('providers and quota', () => {
 });
 
 test('the prompt carries the agreed scale and deal rules', () => {
-  for (const phrase of ['Đang bị khai thác', 'Model hoặc sản phẩm lớn ra mắt', 'credit giá trị cao', 'irrelevant', 'credit cloud/AI', 'đồ vật lý', 'không làm giảm importance']) {
+  for (const phrase of ['đang bị khai thác ở phần mềm rất phổ biến', 'lộ dữ liệu khách hàng thì tối đa 3', 'Bài ý kiến', 'Model hoặc sản phẩm lớn ra mắt', 'credit giá trị cao', 'irrelevant', 'credit cloud/AI', 'đồ vật lý', 'không làm giảm importance']) {
     expect(SYSTEM_PROMPT).toContain(phrase);
   }
 });
@@ -351,4 +351,15 @@ test('deal fields are ignored for anything that is not a deal', async () => {
   const { llm } = provider(() => ({ items: [answer(id, { category: 'security', deal_type: 'other', deal_expires_at: '2026-12-31', deal_region: 'Mỹ' })] }));
   await run(llm);
   expect(row(id)).toMatchObject({ ai_status: 'done', deal_type: null, deal_expires_at: null, deal_region: null });
+});
+
+test('two stories the AI gives the same headline become one', async () => {
+  const first = story('ai');
+  const second = story('tech');
+  const { llm } = provider((ids) => ({ items: ids.map((id) => answer(id, { title_vi: 'Ivanti tạm ngưng dịch vụ ITSM cloud do cuộc tấn công AI' })) }));
+  urgent(first);
+  await run(llm);
+  expect(db.prepare('SELECT id FROM stories').pluck().all()).toEqual([first]);
+  expect(db.prepare('SELECT count(*) FROM articles WHERE story_id = ?').pluck().get(first)).toBe(2);
+  void second;
 });

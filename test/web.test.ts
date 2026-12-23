@@ -253,7 +253,7 @@ test('sorting by importance, then newest; stories not rated yet come last', asyn
   const low = add({ publishedAt: NOW - 1 }, {}, { importance: 2 });
   const older = add({ publishedAt: NOW - 3 }, {}, { importance: 5 });
   const newer = add({ publishedAt: NOW - 2 }, {}, { importance: 5 });
-  expect(await listed('/?sort=top')).toEqual([newer, older, low, unrated]);
+  expect(await listed('/?sort=top&minor=1')).toEqual([newer, older, low, unrated]);
 });
 
 test('sources in the menu are grouped with their number of visible stories', async () => {
@@ -381,7 +381,7 @@ test('quick views and sources add to the filter and count what they would show',
   add({}, {}, { importance: 5, category: 'ai' });
   add({}, { id: 'b', name: 'Beta' }, { importance: 5 });
   add({}, { id: 'b', name: 'Beta' }, { importance: 2, category: 'ai' });
-  expect(await menuCounts('/?cat=ai')).toMatchObject({ important: 1, Alpha: 1, Beta: 1 });
+  expect(await menuCounts('/?cat=ai&minor=1')).toMatchObject({ important: 1, Alpha: 1, Beta: 1 });
   expect(await menuCounts('/?cat=ai&view=important&source=Alpha')).toMatchObject({ important: 1, Alpha: 1 });
 });
 
@@ -434,4 +434,16 @@ test('the week steps back until stories are too old to exist, and forward to tod
   expect(weekSteps('2026-12-14', '2026-12-20', '2026-12-20')).toEqual({ before: '2026-12-13', after: null });
   expect(weekSteps('2026-12-07', '2026-12-13', '2026-12-20')).toEqual({ before: '2026-12-06', after: '' });
   expect(weekSteps('2026-07-26', '2026-08-01', '2026-12-20')).toEqual({ before: null, after: '2026-08-08' });
+});
+
+test('minor stories are hidden until asked for, but search and saved still show them', async () => {
+  const worth = add({ publishedAt: NOW - HOUR }, {}, { importance: 3 });
+  const waiting = add({ publishedAt: NOW - 2 * HOUR });
+  const minor = add({ publishedAt: NOW - 3 * HOUR, title: 'Chuyện vặt hiếm gặp' }, {}, { importance: 2 });
+  expect(await listed('/')).toEqual([worth, waiting]);
+  expect((await list('/')).list.total).toBe(2);
+  expect(await listed('/?minor=1')).toEqual([worth, waiting, minor]);
+  expect(await listed('/?q=hiếm')).toEqual([minor]);
+  await post(`/s/${minor}/save`, { on: '1' });
+  expect(await listed('/?view=saved')).toEqual([minor]);
 });

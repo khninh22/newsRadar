@@ -3,6 +3,7 @@ import type { Config } from './config.ts';
 import type { Db } from './db.ts';
 import { mainArticle } from './stories.ts';
 import { extractCves } from './text.ts';
+import { mergeTwin } from './twins.ts';
 import { CATEGORIES, DAY, HOUR, MINUTE, type Category } from './types.ts';
 
 const MAX_PENDING_AGE = 48 * HOUR;
@@ -28,10 +29,14 @@ Giữ nguyên thuật ngữ quen dùng (zero-day, prompt, token, API), tên sả
 Tiền hoặc lượt dùng thử được tặng (额度, credits) gọi là "credit", không gọi là "quota".
 
 Thang importance:
-- security: 5 = Đang bị khai thác, hoặc nghiêm trọng ở phần mềm rất phổ biến. 4 = Nghiêm trọng, phần mềm phổ biến. 3 = Đáng biết, ảnh hưởng hẹp. 2 = Phân tích, tin cũ nhắc lại. 1 = Không đáng chú ý.
+- security: 5 = Lỗ hổng đang bị khai thác ở phần mềm rất phổ biến, hoặc sự cố ảnh hưởng người dùng khắp thế giới. 4 = Lỗ hổng nghiêm trọng ở phần mềm, thư viện hoặc dịch vụ mà nhiều người làm công nghệ đang dùng và cần vá hoặc đổi cấu hình. 3 = Đáng biết nhưng người đọc không phải làm gì: lỗ hổng ở phần mềm ít người dùng, một công ty riêng lẻ bị tấn công hoặc rò rỉ dữ liệu, chiến dịch mã độc, vụ bắt giữ. 2 = Phân tích, thống kê, tin cũ nhắc lại. 1 = Không đáng chú ý.
+  Một công ty bị tấn công, bị ransomware hoặc lộ dữ liệu khách hàng thì tối đa 3, trừ khi đó là nhà cung cấp cloud, phần mềm hoặc công cụ dev mà người đọc đang dùng.
 - ai, tech: 5 = Model hoặc sản phẩm lớn ra mắt, sự kiện ảnh hưởng cả ngành. 4 = Công cụ, bản phát hành đáng thử ngay. 3 = Tin đáng đọc. 2 = Tin nhỏ. 1 = Không đáng chú ý.
 - deal: 5 = Miễn phí hoặc credit giá trị cao, ai cũng nhận được. 4 = Giảm sâu cho công cụ dân công nghệ hay dùng. 3 = Ưu đãi khá, ít người cần. 2 = Giảm ít hoặc nhiều điều kiện. 1 = Không đáng chú ý.
 Bài tiếp thị, podcast, hội thảo, giới thiệu công ty: tối đa 2.
+Bài ý kiến, câu hỏi thảo luận, chuyện bên lề, dự án cá nhân nhỏ, tin đồn chưa có nguồn xác nhận: tối đa 2.
+Bài nghiên cứu khoa học: 3 trở xuống, trừ khi kèm model hoặc công cụ dùng được ngay.
+Chấm theo điều tin thật sự nói, không theo mức độ giật gân của tiêu đề.
 
 Quy tắc cho ưu đãi:
 - deal_type "tech": credit cloud/AI, phần mềm, công cụ dev, khóa học công nghệ, VPS, tên miền.
@@ -301,4 +306,5 @@ function saveAnswer(db: Db, story: PendingStory, source: string, answer: Enrichm
     region: value.deal_region,
     expires: Number.isNaN(expires) ? null : expires,
   });
+  if (summaryOk) mergeTwin(db, story.id);
 }

@@ -75,6 +75,8 @@ export interface Detail extends Story {
   related: Story[];
 }
 
+/** Rated 3 and up, or not rated yet. */
+const WORTH = 'coalesce(s.importance, 3) >= 3';
 const VISIBLE = "s.category <> 'irrelevant' AND coalesce(s.deal_type, 'tech') = 'tech'";
 const LIVE = 'coalesce(s.deal_expires_at, @now + 1) > @now';
 const PUBLISHED = '(SELECT min(a.published_at) FROM articles a WHERE a.story_id = s.id)';
@@ -129,6 +131,8 @@ function conditions(filter: Filter) {
   const parts = {
     view: filter.view ? VIEWS[filter.view] : '1',
     live: filter.expired || filter.view === 'saved' ? '1' : LIVE,
+    // Small news is out of the way, but never out of reach: a search and the saved list hold everything.
+    worth: filter.minor || filter.view === 'saved' || filter.q ? '1' : WORTH,
     source: filter.source ? 'EXISTS (SELECT 1 FROM articles a WHERE a.story_id = s.id AND a.source_name = @source)' : '1',
     q: !filter.q ? '1' : match ? 's.id IN (SELECT rowid FROM story_search WHERE story_search MATCH @match)' : '0',
     category: filter.category ? 's.category = @category' : '1',
