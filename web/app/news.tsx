@@ -139,16 +139,18 @@ function Toolbar({ filter, total, summaries }: { filter: Filter; total: number; 
         {filter.category === 'deal' && filter.view !== 'saved' ? <Switch checked={filter.expired} onCheckedChange={(expired) => void go(listHref(filter, { expired }))} label="Hết hạn" /> : null}
         <Switch checked={filter.minor} onCheckedChange={(minor) => void go(listHref(filter, { minor }))} label="Tin nhỏ" />
         <Switch checked={summaries} onCheckedChange={setSummaries} label="Tóm tắt" />
-        <Tabs value={filter.sort} onValueChange={(sort) => void go(listHref(filter, { sort }))} variant="segment">
-          <TabsList aria-label="Sắp xếp">
-            <TabsTrigger value="new" className="h-7 px-2.5 text-xs pointer-coarse:h-9" indicatorClassName="border bg-background shadow-lift" labelClassName="text-foreground">
-              Mới nhất
-            </TabsTrigger>
-            <TabsTrigger value="top" className="h-7 px-2.5 text-xs pointer-coarse:h-9" indicatorClassName="border bg-background shadow-lift" labelClassName="text-foreground">
-              Quan trọng
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+        {filter.view === 'hot' ? null : (
+          <Tabs value={filter.sort} onValueChange={(sort) => void go(listHref(filter, { sort }))} variant="segment">
+            <TabsList aria-label="Sắp xếp">
+              <TabsTrigger value="new" className="h-7 px-2.5 text-xs pointer-coarse:h-9" indicatorClassName="border bg-background shadow-lift" labelClassName="text-foreground">
+                Mới nhất
+              </TabsTrigger>
+              <TabsTrigger value="top" className="h-7 px-2.5 text-xs pointer-coarse:h-9" indicatorClassName="border bg-background shadow-lift" labelClassName="text-foreground">
+                Quan trọng
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        )}
       </div>
     </div>
   );
@@ -199,7 +201,7 @@ function Row({ story, filter, selected, byDay, summaries, now }: { story: Story;
 }
 
 function Rows({ list, filter, selected, summaries, now }: { list: StoryList; filter: Filter; selected: number | null; summaries: boolean; now: number }) {
-  const byDay = filter.sort === 'new' && filter.view !== 'ending';
+  const byDay = filter.sort === 'new' && filter.view !== 'ending' && filter.view !== 'hot';
   const show = (stories: Story[]) => (
     <ol>
       {stories.map((story) => (
@@ -288,7 +290,7 @@ function useFresh(data: ListPage) {
   const { filter, list } = data;
   const first = list.stories[0]?.id;
   useEffect(() => {
-    if (filter.page > 1 || filter.sort !== 'new' || first === undefined) return;
+    if (filter.page > 1 || filter.sort !== 'new' || filter.view === 'hot' || first === undefined) return;
     const href = listHref(filter);
     const timer = setInterval(async () => {
       if (document.hidden) return;

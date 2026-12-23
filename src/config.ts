@@ -6,7 +6,7 @@ import { CATEGORIES, SOURCE_TYPES, type Source } from './types.ts';
 const httpUrl = z.string().refine((value) => /^https?:\/\//i.test(value) && URL.canParse(value), 'URL phải là http hoặc https');
 const positive = z.number().int().positive();
 
-const sourceSchema = z.strictObject({
+export const sourceSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9_]+$/, 'id chỉ gồm chữ thường, số và _'),
   name: z.string().min(1),
   type: z.enum(SOURCE_TYPES),
@@ -18,7 +18,7 @@ const sourceSchema = z.strictObject({
   only: z.array(z.string().min(1)).default([]),
 });
 
-const perCategory = z.strictObject({
+export const perCategory = z.strictObject({
   security: positive,
   ai: positive,
   tech: positive,

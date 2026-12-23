@@ -3,6 +3,7 @@ import type { Db } from '../db.ts';
 import { toMatchQuery } from '../search.ts';
 import { type Article, mainArticle } from '../stories.ts';
 import { extractCves, jaccard, titleTokens } from '../text.ts';
+import { activeSources, readTuning } from '../tuning.ts';
 import { type Category, DAY, type Source, type SourceState, sourceState } from '../types.ts';
 import { AHEAD, dayOf, type Filter, moveDay, startOf, STRIP_DAYS, type View, VIEW_NAMES } from './filter.ts';
 
@@ -15,8 +16,16 @@ const DIGEST_LIMIT = 5;
 const TREND_DAYS = 14;
 const ENDING_WINDOW = 7 * DAY;
 
+/** Told by several sources, or much voted for on Hacker News, within the last three days. */
+const HOT_WINDOW = 3 * DAY;
+const HOT_POINTS = 100;
+const PUBLISHED = '(SELECT min(a.published_at) FROM articles a WHERE a.story_id = s.id)';
+const SOURCES = '(SELECT count(DISTINCT a.source_name) FROM articles a WHERE a.story_id = s.id)';
+const POINTS = 'coalesce((SELECT d.points FROM discussions d WHERE d.story_id = s.id), 0)';
+
 /** What each quick view asks of `stories s`. */
 const VIEWS: Record<View, string> = {
+  hot: `(${SOURCES} >= 2 OR ${POINTS} >= ${HOT_POINTS}) AND ${PUBLISHED} >= @now - ${HOT_WINDOW}`,
   important: 's.importance >= 4',
   saved: 's.id IN (SELECT story_id FROM marks WHERE visitor_id = @visitor AND saved_at IS NOT NULL)',
   exploited: "EXISTS (SELECT 1 FROM articles a WHERE a.story_id = s.id AND a.source_id = 'cisa_kev')",
@@ -39,6 +48,9 @@ interface StoryRow {
   deal_region: string | null;
   published: number;
   sources: number;
+  hn_id: number | null;
+  points: number;
+  comments: number;
   alerted: number;
   exploited: number;
   read: number;
@@ -55,6 +67,8 @@ export interface Story {
   publishedAt: number;
   sourceName: string;
   otherSources: number;
+  /** The thread about it on Hacker News. */
+  talk: { url: string; points: number; comments: number } | null;
   alerted: boolean;
   exploited: boolean;
   read: boolean;
@@ -72,16 +86,18 @@ export interface Detail extends Story {
   dealRegion: string | null;
   cves: string[];
   articles: Article[];
+  /** What people say in that thread, in short. */
+  gist: string | null;
   related: Story[];
 }
 
 /** Rated 3 and up, or not rated yet. */
 const WORTH = 'coalesce(s.importance, 3) >= 3';
-const VISIBLE = "s.category <> 'irrelevant' AND coalesce(s.deal_type, 'tech') = 'tech'";
+const VISIBLE = "s.muted = 0 AND s.category <> 'irrelevant' AND coalesce(s.deal_type, 'tech') = 'tech'";
 const LIVE = 'coalesce(s.deal_expires_at, @now + 1) > @now';
-const PUBLISHED = '(SELECT min(a.published_at) FROM articles a WHERE a.story_id = s.id)';
 const COLUMNS = `s.*, ${PUBLISHED} AS published,
-  (SELECT count(DISTINCT a.source_name) FROM articles a WHERE a.story_id = s.id) AS sources,
+  ${SOURCES} AS sources, (SELECT d.hn_id FROM discussions d WHERE d.story_id = s.id) AS hn_id, ${POINTS} AS points,
+  coalesce((SELECT d.comments FROM discussions d WHERE d.story_id = s.id), 0) AS comments,
   ${VIEWS.alerted} AS alerted, ${VIEWS.exploited} AS exploited, ${VIEWS.saved} AS saved,
   s.id IN (SELECT story_id FROM marks WHERE visitor_id = @visitor AND read_at IS NOT NULL) AS read`;
 
@@ -99,6 +115,7 @@ function toStory(row: StoryRow, main: Article): Story {
     publishedAt: row.published,
     sourceName: main.source_name,
     otherSources: row.sources - 1,
+    talk: row.hn_id === null ? null : { url: `https://news.ycombinator.com/item?id=${row.hn_id}`, points: row.points, comments: row.comments },
     alerted: row.alerted === 1,
     exploited: row.exploited === 1,
     read: row.read === 1,
@@ -170,7 +187,7 @@ export function listStories(db: Db, filter: Filter, now: number, visitor: number
   }[]) {
     counts[row.category] = row.n;
   }
-  const order = `${filter.view === 'ending' ? 's.deal_expires_at, ' : ''}${filter.sort === 'top' ? 's.importance DESC, ' : ''}${PUBLISHED} DESC, s.id DESC`;
+  const order = `${filter.view === 'ending' ? 's.deal_expires_at, ' : filter.view === 'hot' ? `${SOURCES} DESC, ${POINTS} DESC, ` : ''}${filter.sort === 'top' ? 's.importance DESC, ' : ''}${PUBLISHED} DESC, s.id DESC`;
   const ids = db
     .prepare(`SELECT s.id FROM stories s WHERE ${where()} ORDER BY ${order} LIMIT ${PAGE_SIZE} OFFSET @offset`)
     .pluck()
@@ -202,15 +219,16 @@ export interface Digest {
 }
 
 /** What to look at first: the most important stories of the last 24 hours, and the deals that end soonest. */
-export function getDigest(db: Db, now: number, visitor: number): Digest {
-  const pick = (where: string, order: string) =>
-    storiesById(db, db.prepare(`SELECT s.id FROM stories s WHERE ${VISIBLE} AND ${where} ORDER BY ${order} LIMIT ${DIGEST_LIMIT}`).pluck().all({ now, since: now - DAY }) as number[], visitor);
+export function getDigest(db: Db, now: number, visitor: number, most = DIGEST_LIMIT): Digest {
+  const pick = (where: string, order: string, limit: number) =>
+    storiesById(db, db.prepare(`SELECT s.id FROM stories s WHERE ${VISIBLE} AND ${where} ORDER BY ${order} LIMIT ${limit}`).pluck().all({ now, since: now - DAY }) as number[], visitor);
   return {
     top: pick(
       `s.importance >= 4 AND coalesce(s.deal_expires_at, @now + 1) > @now AND ${PUBLISHED} >= @since`,
-      `s.importance DESC, ${VIEWS.exploited} DESC, (SELECT count(DISTINCT a.source_name) FROM articles a WHERE a.story_id = s.id) DESC, ${PUBLISHED} DESC`,
+      `s.importance DESC, ${VIEWS.exploited} DESC, ${SOURCES} DESC, ${PUBLISHED} DESC`,
+      most,
     ),
-    ending: pick(VIEWS.ending, 's.deal_expires_at, s.importance DESC, s.id DESC'),
+    ending: pick(VIEWS.ending, 's.deal_expires_at, s.importance DESC, s.id DESC', DIGEST_LIMIT),
   };
 }
 
@@ -255,6 +273,7 @@ export function getDetail(db: Db, id: number, visitor: number): Detail | null {
     dealRegion: row.deal_region,
     cves: [...cvesOf(row, articles)],
     articles,
+    gist: (db.prepare('SELECT gist FROM discussions WHERE story_id = ?').pluck().get(id) as string | null | undefined) ?? null,
     related: relatedStories(db, row, articles, visitor),
   };
 }
@@ -306,7 +325,8 @@ export interface Status {
 /** Sources in trouble come first, the rest keep the order of the file. */
 const URGENCY: Record<SourceState, number> = { failing: 0, retrying: 1, new: 2, ok: 2 };
 
-export function getStatus(db: Db, sources: Source[], config: Config, now: number): Status {
+export function getStatus(db: Db, shipped: Source[], config: Config, now: number): Status {
+  const sources = activeSources(shipped, readTuning(db));
   const count = (sql: string, ...params: unknown[]) => db.prepare(sql).pluck().get(...params) as number;
   const state = db.prepare('SELECT last_success_at, failures, failing_since, last_error FROM sources_state WHERE source_id = ?');
   const usage = db.prepare('SELECT requests, tokens FROM ai_usage WHERE day = ? AND provider = ?');
@@ -332,7 +352,7 @@ export function getStatus(db: Db, sources: Source[], config: Config, now: number
     }),
     stories: count('SELECT count(*) FROM stories'),
     today: count('SELECT count(*) FROM stories WHERE created_at >= ?', now - DAY),
-    alerted: count("SELECT count(*) FROM notifications WHERE status = 'sent' AND kind <> 'system' AND created_at >= ?", now - DAY),
+    alerted: count("SELECT count(*) FROM notifications WHERE status = 'sent' AND story_id IS NOT NULL AND created_at >= ?", now - DAY),
     waiting: count("SELECT count(*) FROM stories WHERE ai_status = 'pending'"),
   };
 }

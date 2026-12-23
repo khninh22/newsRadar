@@ -36,6 +36,7 @@
 - { id: cloudflare, name: Cloudflare, type: rss, category: tech, interval_minutes: 15, trust: 2, url: "https://blog.cloudflare.com/rss/" }
 - { id: arstechnica_it, name: Ars Technica, type: rss, category: tech, interval_minutes: 15, trust: 2, url: "https://feeds.arstechnica.com/arstechnica/technology-lab" }
 - { id: zaihuapd, name: 在花频道 (Telegram), type: telegram_public, category: tech, interval_minutes: 15, trust: 1, url: "https://t.me/s/zaihuapd" }
+- { id: github_trending, name: GitHub Trending, type: github_trending, category: tech, interval_minutes: 60, trust: 2, url: "https://github.com/trending?since=daily" }
 
 # --- Ưu đãi ---
 - { id: ozbargain_ai, name: OzBargain, type: rss, category: deal, interval_minutes: 10, trust: 2, url: "https://www.ozbargain.com.au/tag/ai/feed" }

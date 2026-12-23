@@ -7,6 +7,7 @@ const DAY = 24 * HOUR;
 
 export const NAMES: Record<Category, string> = { security: 'Lỗ hổng', ai: 'AI', tech: 'Công nghệ', deal: 'Ưu đãi' };
 export const VIEW_NAMES: Record<View, string> = {
+  hot: 'Đang nóng',
   important: 'Quan trọng',
   exploited: 'Đang bị khai thác',
   code: 'Có mã giảm giá',

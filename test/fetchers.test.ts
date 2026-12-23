@@ -136,3 +136,20 @@ test('papers with few votes are left out until they have gathered enough', async
   const body = JSON.stringify([paper('1', 19), paper('2', 20), paper('3')]);
   expect((await parseItems(source({ type: 'hf_papers' }), body)).map((found) => found.url)).toEqual(['https://huggingface.co/papers/2']);
 });
+
+test('GitHub Trending gives each repository with its text, language and stars, leaving out quiet ones', async () => {
+  const repo = (path: string, text: string, stars: string) =>
+    `<article class="Box-row"><a href="/login?return_to=x">Star</a><h2 class="h3 lh-condensed"><a data-x="{&quot;a&quot;}" href="/${path}" class="Link"><span>o /</span> r</a></h2>` +
+    `<p class="col-9 color-fg-muted my-1">${text}</p><span itemprop="programmingLanguage">Rust</span><span>${stars} stars today</span></article>`;
+  const body = `<html>${repo('acme/tool', 'Fast &amp; small tool', '2,976')}${repo('acme/quiet', 'x', '12')}</html>`;
+  expect(await parseItems(source({ type: 'github_trending' }), body)).toEqual([
+    {
+      title: 'acme/tool: Fast & small tool',
+      url: 'https://github.com/acme/tool',
+      excerpt: 'Dự án mã nguồn mở đang nổi trên GitHub Trending, thêm 2976 sao hôm nay. Ngôn ngữ: Rust. Fast & small tool',
+      publishedAt: null,
+      key: 'acme/tool',
+    },
+  ]);
+  await expect(parseItems(source({ type: 'github_trending' }), '<html>Sign in</html>')).rejects.toThrow();
+});

@@ -1,6 +1,7 @@
 import { html, raw } from 'hono/html';
 import type { Category } from '../types.ts';
 import type { Filter, Theme } from './filter.ts';
+import type { Settings } from './settings.ts';
 import type { Detail, Digest, Menu, Overview, Status, StoryList, WayOut } from './queries.ts';
 
 interface Common {
@@ -13,6 +14,8 @@ interface Common {
   menu: Menu;
   theme: Theme;
   summaries: boolean;
+  /** Signed in with the link from the bot. */
+  owner: boolean;
 }
 
 /** Everything the browser needs to draw one address. */
@@ -22,6 +25,7 @@ export type PageData = Common &
     | { page: 'detail'; list: StoryList; digest: Digest; story: Detail }
     | { page: 'overview'; overview: Overview; digest: Digest; status: Status }
     | { page: 'status'; status: Status }
+    | { page: 'settings'; settings: Settings | null }
     | { page: 'missing' }
   );
 
@@ -36,6 +40,7 @@ export function shell(data: PageData, nonce: string) {
 <meta name="csp-nonce" content="${nonce}">
 <title>${data.title} · News Radar</title>
 <link rel="stylesheet" href="/assets/app.css?v=${data.version}">
+<link rel="alternate" type="application/rss+xml" title="News Radar" href="/rss.xml">
 <link rel="icon" href="/assets/icon.svg?v=${data.version}" type="image/svg+xml">
 <script id="page" type="application/json">${raw(json)}</script>
 <script type="module" src="/assets/app.js?v=${data.version}"></script>

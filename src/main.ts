@@ -6,7 +6,7 @@ import { Cron } from 'croner';
 import { Bot, GrammyError } from 'grammy';
 import { createProviders } from './ai.ts';
 import { backup } from './backup.ts';
-import { addressNews, addWebCommands, COMMANDS, onlyChat } from './commands.ts';
+import { addOwnerCommands, addressNews, addWebCommands, COMMANDS, onlyChat } from './commands.ts';
 import { loadConfig, loadSources } from './config.ts';
 import { type CycleDeps, runCycle, statsText } from './cycle.ts';
 import { type Db, openDb, prune } from './db.ts';
@@ -14,6 +14,7 @@ import { mergeAllTwins } from './twins.ts';
 import { createHttp } from './http.ts';
 import { type Messenger, recordFeedback } from './notify.ts';
 import { createMessenger } from './telegram.ts';
+import { redditKey, withReddit } from './reddit.ts';
 import { startWeb } from './web/server.ts';
 
 const root = join(import.meta.dirname, '..');
@@ -98,7 +99,7 @@ async function main(): Promise<void> {
   const db = openRadarDb();
   const providers = createProviders(config, process.env);
   log(`Nguồn: ${sources.length}. AI: ${providers.map((provider) => provider.id).join(', ') || 'không có khóa, tin sẽ giữ nguyên tiếng gốc'}.`);
-  const deps: CycleDeps = { db, config, sources, providers, http: createHttp(), messenger, now: Date.now, log };
+  const deps: CycleDeps = { db, config, sources, providers, http: withReddit(createHttp(), redditKey(process.env), Date.now), messenger, now: Date.now, log, address: webUrl || null };
 
   if (once) {
     await runCycle(deps);
@@ -113,6 +114,7 @@ async function main(): Promise<void> {
       ctx.reply(`News Radar đang chạy. Có tin đáng chú ý là mình báo ngay ở đây.\nNhắn /stats để xem tình trạng.\n\n${statsText(db, sources, Date.now())}`),
     );
     bot.command('stats', (ctx) => ctx.reply(statsText(db, sources, Date.now())));
+    addOwnerCommands(bot, { db, now: Date.now, address: webUrl || `http://localhost:${config.web.port}`, links: webUrl || null });
     if (webUrl) {
       addWebCommands(bot, webUrl);
       bot.api.setMyCommands(COMMANDS).catch(() => log('Telegram: chưa đặt được danh sách lệnh'));
@@ -127,7 +129,7 @@ async function main(): Promise<void> {
 
   prune(db, Date.now(), config.retention_days);
   joinOldDoubles(db);
-  const web = startWeb({ db, sources, config, now: Date.now, log, open: Boolean(webUrl) }, config.web.port);
+  const web = startWeb({ db, sources, config, now: Date.now, log, http: deps.http, open: Boolean(webUrl), ...(webUrl ? { address: webUrl } : {}) }, config.web.port);
   const saveCopy = async () => {
     try {
       await backup(db, join(root, 'data', 'backups'), Date.now());

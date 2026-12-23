@@ -6,7 +6,8 @@ import type { Detail, Digest, Story } from '../../src/web/queries.ts';
 import { BookmarkButton } from '@/components/motion/bookmark-button';
 import { CopyButton } from '@/components/motion/copy-button';
 import { EASE_OUT } from '@/lib/ease';
-import { dateParts, language, lastDay, timeLeft } from '@/lib/text';
+import { dateParts, language, lastDay, number, timeLeft } from '@/lib/text';
+import { cn } from '@/lib/utils';
 import { ButtonLink, Link, listHref, Meta, setSaved, storyHref, Tags, Time, titleLang } from './parts';
 
 const SECTION = 'mt-7 border-t pt-5';
@@ -167,6 +168,21 @@ export function StoryPane({ story, stories, filter, now }: { story: Detail; stor
             <h2 className={H2}>Vì sao đáng chú ý</h2>
             {story.reason ? <p>{story.reason}</p> : null}
             {story.importance === null ? null : <p className="mt-1.5 text-sm text-muted-foreground">Mức quan trọng {story.importance}/5, do AI chấm.</p>}
+          </section>
+        ) : null}
+        {story.talk ? (
+          <section className={SECTION}>
+            <h2 className={H2}>Cộng đồng nói gì</h2>
+            {story.gist ? (
+              <>
+                <p>{story.gist}</p>
+                <p className="mt-1.5 text-sm text-muted-foreground">AI tóm tắt vài bình luận đầu trên Hacker News. Đây là ý kiến, chưa chắc đúng.</p>
+              </>
+            ) : null}
+            <a href={story.talk.url} target="_blank" rel="noopener noreferrer" className={cn('group inline-flex min-h-6 items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline', story.gist && 'mt-3')}>
+              {number(story.talk.comments)} bình luận, {number(story.talk.points)} điểm trên Hacker News
+              <ArrowUpRight className="size-3.5 transition-transform duration-300 ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </a>
           </section>
         ) : null}
         {story.cves.length > 0 ? (

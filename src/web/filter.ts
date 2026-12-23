@@ -5,6 +5,7 @@ import { CATEGORIES, type Category, DAY, HOUR } from '../types.ts';
 /** The list. The bare address `/` is a free static page on the web (cloudflare/pages/site), so no page links there. */
 export const HOME = '/tin';
 export const OVERVIEW = '/tong-quan';
+export const SETTINGS = '/cai-dat';
 export const THEMES = ['auto', 'light', 'dark'] as const;
 export type Theme = (typeof THEMES)[number];
 
@@ -22,7 +23,7 @@ export const moveDay = (day: string, by: number) => new Date(Date.parse(day) + b
 const isDay = (text: string) => /^20\d\d-\d\d-\d\d$/.test(text) && !Number.isNaN(Date.parse(text)) && moveDay(text, 0) === text;
 
 /** Quick views, in menu order. */
-export const VIEW_NAMES = ['important', 'saved', 'exploited', 'code', 'ending', 'alerted'] as const;
+export const VIEW_NAMES = ['hot', 'important', 'saved', 'exploited', 'code', 'ending', 'alerted'] as const;
 export type View = (typeof VIEW_NAMES)[number];
 
 export interface Filter {

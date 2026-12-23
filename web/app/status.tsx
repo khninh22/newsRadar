@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { sourceState } from '../../src/types.ts';
 import type { Status as Numbers } from '../../src/web/queries.ts';
+import { CopyButton } from '@/components/motion/copy-button';
 import { NumberTicker } from '@/components/motion/number-ticker';
 import { EASE_OUT } from '@/lib/ease';
 import { ago, NAMES, number } from '@/lib/text';
@@ -8,6 +9,12 @@ import { cn } from '@/lib/utils';
 import { Card, Sources, sourcesNote, Usage } from './overview';
 import { ButtonLink, Panel, Time } from './parts';
 import { HOME } from '../../src/web/filter.ts';
+
+const OUTPUTS = [
+  { name: 'RSS', path: '/rss.xml', use: 'Dán vào ứng dụng đọc RSS. Thêm bộ lọc như trên danh sách, ví dụ ?cat=security hoặc ?view=hot.' },
+  { name: 'API', path: '/api/stories', use: 'JSON cho chương trình khác, nhận cùng bộ lọc. Từng tin ở /api/stories/<số>.' },
+  { name: 'MCP', path: '/mcp', use: 'Cho trợ lý AI tìm và đọc tin của radar, kiểu Streamable HTTP, không cần khóa.' },
+];
 
 export function Status({ status, now }: { status: Numbers; now: number }) {
   const figures: [string, number][] = [
@@ -17,7 +24,7 @@ export function Status({ status, now }: { status: Numbers; now: number }) {
     ['Đang chờ dịch', status.waiting],
   ];
   return (
-    <div className="thin-scroll h-full overflow-x-hidden overflow-y-auto">
+    <div className="thin-scroll relative h-full overflow-x-hidden overflow-y-auto">
       <div className="mx-auto max-w-[84rem] space-y-4 p-4 lg:p-6">
         <h1 className="text-lg font-semibold tracking-tight">Tình trạng radar</h1>
         <dl className="grid grid-cols-2 gap-3 *:min-w-0 lg:gap-4 xl:grid-cols-4">
@@ -87,6 +94,20 @@ export function Status({ status, now }: { status: Numbers; now: number }) {
               </tbody>
             </table>
           </div>
+        </Card>
+        <Card order={7} title="Dùng ở nơi khác" note="Mở cho mọi người, chỉ đọc.">
+          <ul className="grid gap-5 lg:grid-cols-3">
+            {OUTPUTS.map(({ name, path, use }) => (
+              <li key={path} className="min-w-0">
+                <h3 className="text-sm font-medium">{name}</h3>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <code className="min-w-0 flex-1 truncate rounded-md border bg-card px-2 py-1.5 font-mono text-xs">{location.origin + path}</code>
+                  <CopyButton value={location.origin + path} />
+                </div>
+                <p className="mt-1.5 text-xs text-muted-foreground">{use}</p>
+              </li>
+            ))}
+          </ul>
         </Card>
       </div>
     </div>

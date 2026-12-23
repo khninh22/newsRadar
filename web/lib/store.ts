@@ -33,7 +33,9 @@ export const here = () => location.pathname + location.search;
 
 async function request(href: string, init?: RequestInit): Promise<PageData> {
   const response = await fetch(href, { ...init, headers: { accept: 'application/json' } });
-  if (!response.ok && response.status !== 404) throw new Error(String(response.status));
+  // These two carry a sentence for the reader.
+  if (response.status === 422 || response.status === 403) throw new Error(await response.text());
+  if (!response.ok && response.status !== 404) throw new Error();
   const data = (await response.json()) as PageData;
   // A newer release is running: its data may no longer fit this copy of the app.
   if (data.version !== first.version) {

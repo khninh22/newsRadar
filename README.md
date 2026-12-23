@@ -1,6 +1,6 @@
 # News Radar
 
-Gom tin lỗ hổng, AI, công nghệ và ưu đãi từ 39 luồng tin, tóm tắt sang tiếng Việt và báo tin đáng chú ý về Telegram của bạn.
+Gom tin lỗ hổng, AI, công nghệ và ưu đãi từ 40 luồng tin, tóm tắt sang tiếng Việt và báo tin đáng chú ý về Telegram của bạn.
 
 Trang web chứa mọi tin, có lọc và tìm kiếm. Xem [thiết kế](docs/superpowers/specs/2026-12-20-news-radar-design.md), kế hoạch [giai đoạn 1](docs/superpowers/plans/2026-12-20-news-radar-phase-1.md) và [giai đoạn 2](docs/superpowers/plans/2026-12-21-news-radar-phase-2.md).
 
@@ -34,7 +34,46 @@ Xem trang Limits trong tài khoản Groq và sửa hạn mức trong `config.yam
 - Lần chạy đầu chỉ lưu tin cũ, **không báo gì**. Từ đó trở đi có tin mới đáng chú ý là báo ngay.
 - Radar chạy 24/24 trên máy chủ Oracle (mục dưới). **Đừng chạy `npm start` trên máy cá nhân cùng lúc**, tin sẽ báo trùng.
 - Nhắn `/stats` cho bot để xem số tin, hạn mức AI đã dùng và nguồn đang lỗi.
-- Bấm 👍 hoặc 👎 dưới mỗi tin để sau này dựa vào đó chỉnh ngưỡng.
+- Mục **Đang nóng** xếp tin 3 ngày qua theo số nguồn cùng đưa, rồi tới số điểm trên Hacker News (từ 100 điểm trở lên thì một nguồn cũng tính).
+- Tin nào được bàn trên Hacker News thì có phần **Cộng đồng nói gì** với link thảo luận. Từ 30 bình luận trở lên, AI tóm tắt vài bình luận đầu, tối đa 12 tin mỗi ngày.
+
+## Chỉnh qua bot và trang Cài đặt
+
+Bot chỉ trả lời chủ radar. Đổi xong có hiệu lực ngay, không cần đưa mã lên lại.
+
+| Lệnh | Việc |
+|---|---|
+| `/bantin` | Bản tin 24 giờ qua. Bot cũng tự gửi mỗi ngày lúc 7:00 |
+| `/theodoi claude code` | Báo ngay mọi tin mới có từ khóa trong tiêu đề, không xét điểm |
+| `/chan crypto` | Ẩn mọi tin có từ khóa trong tiêu đề, cả trên web lẫn thông báo |
+| `/bo crypto`, `/tukhoa` | Bỏ một từ khóa, xem các từ khóa |
+| `/sothich` | Xem radar học được gì từ 👍 👎 |
+| `/caidat` | Link đăng nhập trang Cài đặt, dùng một lần trong 10 phút |
+
+- Trang **Cài đặt** (`/cai-dat`) chỉnh được từ khóa, ngưỡng báo, giờ gửi bản tin, việc học từ đánh giá, bật tắt nguồn và thêm nguồn RSS, kênh Telegram công khai hoặc subreddit (xem Reddit bên dưới). Phiên đăng nhập kéo dài 30 ngày; bấm Đăng xuất là thoát ở mọi trình duyệt.
+- Từ khóa khớp nguyên từ, có phân biệt dấu, so với cả tiêu đề gốc lẫn tiêu đề tiếng Việt.
+- Bấm 👍 hoặc 👎 dưới tin: từ 3 lần nghiêng về một phía cho cùng một nguồn hoặc cùng một tên trong tiêu đề, radar cộng hoặc trừ tối đa 2 điểm cho tin tương tự. Tin mức 5/5 và lỗ hổng CISA KEV không bao giờ bị trừ.
+- Những gì chỉnh ở đây nằm trong cơ sở dữ liệu và được ưu tiên hơn `config.yaml`, `sources.yaml`.
+
+### Reddit
+
+Đang tạm tắt, chờ Reddit duyệt. Reddit chặn chương trình không đăng nhập, nên radar chỉ đọc qua API chính thức bằng khóa của chủ radar. Tính tới tháng 12/2026, tài khoản thường không tự tạo được khóa mới, phải gửi đơn xin quyền và Reddit ưu tiên công cụ quản trị subreddit.
+
+Khi được duyệt:
+
+1. Làm thêm phần tự xóa bài đã bị gỡ trên Reddit, vì đơn đã hứa và radar chưa có.
+2. Tạo ứng dụng loại `script` tại https://www.reddit.com/prefs/apps, điền `REDDIT_CLIENT_ID` và `REDDIT_CLIENT_SECRET` vào `.env` trên máy chủ rồi khởi động lại radar.
+3. Vào **Cài đặt**, dán địa chỉ như `https://www.reddit.com/r/selfhosted`. Radar lấy bài từ 50 điểm trở lên trong ngày.
+
+Chưa có khóa thì mọi phần khác vẫn chạy bình thường.
+
+## Dùng tin ở nơi khác
+
+Mở cho mọi người, chỉ đọc, không cần khóa. Mỗi lần gọi cũng tính 2 lượt Cloudflare.
+
+- **RSS:** `/rss.xml`, thêm bộ lọc như trên danh sách, ví dụ `/rss.xml?cat=security` hoặc `/rss.xml?view=hot`.
+- **API:** `/api/stories` nhận cùng bộ lọc (`cat`, `view`, `q`, `day`, `source`, `sort`, `page`), từng tin ở `/api/stories/<số>`.
+- **MCP** cho trợ lý AI: `/mcp` (Streamable HTTP) với ba công cụ `search_news`, `get_story`, `get_highlights`. Ví dụ: `claude mcp add --transport http news-radar https://tinradar.pages.dev/mcp`.
 
 ## Máy chủ
 
@@ -53,7 +92,7 @@ Lệnh đưa lên không đụng tới `.env` và dữ liệu trên máy chủ.
 - Khóa đường hầm nằm trong `/opt/news-radar/tunnel.env`, chỉ có trên máy chủ. Dựng lại máy thì lấy khóa mới bằng `npx cf tunnels token get <ID đường hầm>`.
 - Sửa Worker thì chạy trong thư mục `cloudflare`: `npm install` một lần, rồi `npm run deploy`.
 - Sửa file trong `cloudflare/pages/site` thì chạy trong thư mục `cloudflare`: `npx wrangler pages deploy pages/site --project-name tinradar --branch main` (lần đầu chạy `npx wrangler login`).
-- Mỗi trang mở ra tính 2 lượt (Pages và Worker) vào hạn mức 100.000 lượt/ngày của Cloudflare. Trang gốc `/` và `robots.txt` là file tĩnh nên không tốn lượt: `/` chỉ chuyển người đọc sang `/tin`, còn bot dừng ở đó. Vì vậy link trong web luôn trỏ tới `/tin`, đừng trỏ về `/`. `_worker.js` chặn bot ở các trang còn lại.
+- Mỗi trang mở ra tính 2 lượt (Pages và Worker) vào hạn mức 100.000 lượt/ngày của Cloudflare. Trang gốc `/` và `robots.txt` là file tĩnh nên không tốn lượt: `/` chỉ chuyển người đọc sang `/tin`, còn bot dừng ở đó. Vì vậy link trong web luôn trỏ tới `/tin`, đừng trỏ về `/`. `_worker.js` chặn bot ở các trang còn lại, trừ `/rss.xml`, `/api/stories` và `/mcp`.
 - Đổi tên miền riêng thì gắn vào Worker trên trang Cloudflare và sửa `WEB_URL` trong `.env` trên máy chủ. Bot sẽ báo địa chỉ mới.
 - Phần nối Worker với đường hầm (Workers VPC) đang là bản thử nghiệm miễn phí của Cloudflare. Gói miễn phí cho 100.000 lượt mỗi ngày.
 
@@ -84,8 +123,9 @@ File `.env` và `tunnel.env` không nằm trong bản sao lưu. Hãy giữ bản
 
 | Muốn | Sửa |
 |---|---|
-| Ít hoặc nhiều thông báo hơn | `thresholds` trong `config.yaml` (tăng để bớt tin) |
-| Thêm, bớt nguồn | `sources.yaml` |
+| Ngưỡng báo, từ khóa, giờ bản tin, bật tắt nguồn | Trang Cài đặt (mục trên) |
+| Ngưỡng mặc định | `thresholds` trong `config.yaml` (tăng để bớt tin) |
+| Danh sách nguồn có sẵn | `sources.yaml` |
 | Chặn bài theo từ khóa | `block` của nguồn đó trong `sources.yaml` |
 | Chỉ nhận bài có từ khóa | `only` của nguồn đó trong `sources.yaml` |
 | Đổi cổng web | `web.port` trong `config.yaml` |

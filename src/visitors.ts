@@ -12,7 +12,7 @@ const TOKEN = /^[\w-]{43}$/;
 export const newToken = () => randomBytes(32).toString('base64url');
 export const isToken = (token: string) => TOKEN.test(token);
 // Tokens are long and random, so a plain hash is enough to keep a copied database useless.
-const digest = (token: string) => createHash('sha256').update(token).digest('hex');
+export const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export function findVisitor(db: Db, token: string, now: number): number {
   if (!isToken(token)) return NOBODY;

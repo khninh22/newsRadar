@@ -7,7 +7,9 @@ export const SOURCE_TYPES = [
   'github_advisories',
   'hf_papers',
   'openrouter_free',
+  'github_trending',
   'telegram_public',
+  'reddit',
 ] as const;
 export type SourceType = (typeof SOURCE_TYPES)[number];
 
@@ -22,6 +24,8 @@ export interface Source {
   block: string[];
   /** When not empty, a title must hold one of these as a whole word. */
   only: string[];
+  /** Added from the web. Its address was typed in there, so private networks stay out of reach. */
+  own?: true;
 }
 
 /** One or two misses in a row are mostly a passing network fault, and the radar tries again by itself. */

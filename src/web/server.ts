@@ -4,17 +4,21 @@ import { extname, join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import { getCookie, setCookie } from 'hono/cookie';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { csrf } from 'hono/csrf';
 import { HTTPException } from 'hono/http-exception';
 import { NONCE, secureHeaders } from 'hono/secure-headers';
 import type { Config } from '../config.ts';
 import type { Db } from '../db.ts';
+import type { Http } from '../http.ts';
+import { isOwner, SESSION_LIFE, signIn, signOut } from '../owner.ts';
 import type { Source } from '../types.ts';
 import { ensureVisitor, findVisitor, isToken, NOBODY, newToken } from '../visitors.ts';
-import { type Filter, filterQuery, HOME, NO_FILTER, OVERVIEW, parseFilter, THEMES } from './filter.ts';
+import { type Filter, filterQuery, HOME, NO_FILTER, OVERVIEW, parseFilter, SETTINGS, THEMES } from './filter.ts';
+import { addOutputs } from './outputs.ts';
 import { type PageData, shell } from './page.ts';
 import { getDetail, getDigest, getMenu, getOverview, getStatus, getWaysOut, listStories, markRead, setSaved } from './queries.ts';
+import { changeSettings, getSettings } from './settings.ts';
 
 export interface WebDeps {
   db: Db;
@@ -23,12 +27,16 @@ export interface WebDeps {
   now: () => number;
   /** Off: only this machine is served. On: anyone who has the address. */
   open?: boolean;
+  /** The public address, for links in the feed and the API. */
+  address?: string;
+  /** For trying a source before it is added. */
+  http?: Http;
   log?: (message: string) => void;
 }
 
 type Env = { Variables: { visitor: number; token: string; secureHeadersNonce?: string } };
 /** The part of a page that differs from one kind to the next. */
-type Own = PageData extends infer Page ? (Page extends PageData ? Omit<Page, 'version' | 'now' | 'filter' | 'counts' | 'menu' | 'theme' | 'summaries'> : never) : never;
+type Own = PageData extends infer Page ? (Page extends PageData ? Omit<Page, 'version' | 'now' | 'filter' | 'counts' | 'menu' | 'theme' | 'summaries' | 'owner'> : never) : never;
 
 interface Asset {
   type: string;
@@ -38,6 +46,7 @@ interface Asset {
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 const STORY = '/s/:id{[0-9]{1,15}}';
 const VISITOR = 'visitor';
+const OWNER = 'owner';
 const YEAR_SECONDS = 365 * 24 * 60 * 60;
 /** The forms here hold a few short fields and the path to go back to. */
 const MAX_FORM_BYTES = 8 * 1024;
@@ -67,9 +76,10 @@ function localPath(back: unknown): string {
   return url.origin === base && !url.pathname.startsWith('//') ? url.pathname + url.search : HOME;
 }
 
-export function createApp({ db, sources, config, now, log, open = false }: WebDeps): Hono<Env> {
+export function createApp({ db, sources, config, now, log, http, address = `http://localhost:${config.web.port}`, open = false }: WebDeps): Hono<Env> {
   const { files, version } = loadAssets();
   const app = new Hono<Env>();
+  const byOwner = (c: Context<Env>) => isOwner(db, getCookie(c, OWNER) ?? '', now());
   if (!files.has('app.js')) log?.('Web: chưa có giao diện, hãy chạy "npm run build"');
   /** Data alone for the app that is already open, a whole page for a new visit. */
   const send = (c: Context<Env>, own: Own, filter: Filter = NO_FILTER, status: 200 | 404 = 200) => {
@@ -81,6 +91,7 @@ export function createApp({ db, sources, config, now, log, open = false }: WebDe
       menu: getMenu(db, filter, now(), c.var.visitor),
       theme: THEMES.find((name) => name === getCookie(c, 'theme')) ?? 'auto',
       summaries: getCookie(c, 'summary') === '1',
+      owner: byOwner(c),
       ...own,
     } as PageData;
     if (c.req.header('accept') !== 'application/json') return c.html(shell(data, c.get('secureHeadersNonce') ?? ''), status);
@@ -129,6 +140,9 @@ export function createApp({ db, sources, config, now, log, open = false }: WebDe
     c.header('vary', 'accept');
     c.header('x-robots-tag', 'noindex');
   });
+
+  // Before the cookies: programs keep none.
+  addOutputs(app as unknown as Hono, { db, now, address });
 
   app.use(async (c, next) => {
     const known = getCookie(c, VISITOR) ?? '';
@@ -184,6 +198,27 @@ export function createApp({ db, sources, config, now, log, open = false }: WebDe
     send(c, { title: 'Tổng quan', page: 'overview', overview: getOverview(db, now()), digest: getDigest(db, now(), c.var.visitor), status: getStatus(db, sources, config, now()) }),
   );
   app.get('/status', (c) => send(c, { title: 'Tình trạng', page: 'status', status: getStatus(db, sources, config, now()) }));
+
+  app.get(SETTINGS, (c) => send(c, { title: 'Cài đặt', page: 'settings', settings: byOwner(c) ? getSettings(db, sources, config, now()) : null }));
+  app.post('/vao', async (c) => {
+    const { ma } = await c.req.parseBody();
+    const token = signIn(db, typeof ma === 'string' ? ma : '', now());
+    if (!token) return c.text('Link này đã dùng hoặc đã hết hạn. Nhắn /caidat cho bot để lấy link mới.', 422);
+    setCookie(c, OWNER, token, { path: '/', httpOnly: true, secure: open, sameSite: 'Lax', maxAge: SESSION_LIFE / 1000 });
+    return c.redirect(SETTINGS, 303);
+  });
+  app.post('/ra', (c) => {
+    if (!byOwner(c)) return c.text('Bạn chưa đăng nhập.', 403);
+    signOut(db);
+    deleteCookie(c, OWNER, { path: '/' });
+    return c.redirect(SETTINGS, 303);
+  });
+  app.post(SETTINGS, async (c) => {
+    if (!byOwner(c)) return c.text('Phiên đăng nhập đã hết. Nhắn /caidat cho bot để vào lại.', 403);
+    const form = Object.fromEntries(Object.entries(await c.req.parseBody()).filter((field): field is [string, string] => typeof field[1] === 'string'));
+    const wrong = await changeSettings({ db, sources, config, http, now }, form);
+    return wrong ? c.text(wrong, 422) : c.redirect(SETTINGS, 303);
+  });
 
   app.notFound((c) => send(c, { title: 'Không có trang này', page: 'missing' }, NO_FILTER, 404));
   app.onError((error, c) => {

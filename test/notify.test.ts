@@ -21,6 +21,7 @@ const view: StoryView = {
   dealValue: null,
   dealRegion: null,
   dealExpiresAt: null,
+  watched: null,
 };
 
 test('an urgent message reads as designed', () => {

@@ -1,5 +1,6 @@
 import Parser from 'rss-parser';
 import { z } from 'zod';
+import { onReddit } from './reddit.ts';
 import { stripHtml, truncate } from './text.ts';
 import type { RawItem, Source, SourceType } from './types.ts';
 
@@ -77,6 +78,68 @@ const modelsSchema = z.object({
   data: z.array(z.object({ id: z.string(), name: z.string(), description: z.string().nullish() })).nonempty(),
 });
 
+/** Repositories with fewer new stars than this are not worth a word. */
+const MIN_STARS_TODAY = 100;
+
+function parseTrending(body: string): RawItem[] {
+  const rows = body.split('<article class="Box-row"').slice(1);
+  if (rows.length === 0) throw new Error('Không thấy dự án nào trong trang GitHub Trending');
+  return rows.flatMap((row) => {
+    const path = /<h2\b[\s\S]{0,4000}?\shref="\/([\w.-]+\/[\w.-]+)"/.exec(row)?.[1];
+    const stars = Number(/([\d,]+)\s+stars today/.exec(row)?.[1]?.replaceAll(',', '') ?? 0);
+    if (!path || stars < MIN_STARS_TODAY) return [];
+    const about = stripHtml(/<p class="col-9[^>]*>([\s\S]*?)<\/p>/.exec(row)?.[1] ?? '');
+    const language = /itemprop="programmingLanguage">([^<]+)</.exec(row)?.[1];
+    return [
+      {
+        title: about ? `${path}: ${about}` : path,
+        url: `https://github.com/${path}`,
+        excerpt: `Dự án mã nguồn mở đang nổi trên GitHub Trending, thêm ${stars} sao hôm nay.${language ? ` Ngôn ngữ: ${language}.` : ''} ${about}`,
+        publishedAt: null,
+        key: path,
+      },
+    ];
+  });
+}
+
+/** Posts with fewer votes than this are mostly questions and small talk. */
+const MIN_REDDIT_VOTES = 50;
+
+const redditSchema = z.object({
+  data: z.object({
+    children: z.array(
+      z.object({
+        data: z.object({
+          title: z.string(),
+          url: z.string().nullish(),
+          permalink: z.string(),
+          selftext: z.string().nullish(),
+          score: z.number(),
+          created_utc: z.number(),
+          is_self: z.boolean(),
+          over_18: z.boolean(),
+          stickied: z.boolean(),
+        }),
+      }),
+    ),
+  }),
+});
+
+function parseReddit(body: string): RawItem[] {
+  return redditSchema.parse(JSON.parse(body)).data.children.flatMap(({ data: post }) => {
+    if (post.score < MIN_REDDIT_VOTES || post.over_18 || post.stickied) return [];
+    const elsewhere = !post.is_self && post.url && URL.canParse(post.url) && !onReddit(post.url);
+    return [
+      {
+        title: post.title,
+        url: elsewhere && post.url ? post.url : `https://www.reddit.com${post.permalink}`,
+        excerpt: post.selftext ?? '',
+        publishedAt: post.created_utc * 1000,
+      },
+    ];
+  });
+}
+
 function parseTelegram(body: string): RawItem[] {
   const posts = body.split('tgme_widget_message_wrap').slice(1);
   if (posts.length === 0) throw new Error('Không thấy bài nào trong trang Telegram');
@@ -130,7 +193,9 @@ const PARSERS: Record<SourceType, (body: string) => RawItem[] | Promise<RawItem[
         publishedAt: null,
         key: model.id,
       })),
+  github_trending: parseTrending,
   telegram_public: parseTelegram,
+  reddit: parseReddit,
 };
 
 /** Throws when the body is not what this source type should return, so a login page counts as a failure. */

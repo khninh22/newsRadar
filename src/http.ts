@@ -14,6 +14,8 @@ export interface HttpResult {
 
 export interface HttpOptions {
   headers?: Record<string, string>;
+  /** Sent with POST. */
+  body?: string;
   timeoutMs?: number;
   maxBytes?: number;
   /** Keep the first maxBytes instead of failing. */
@@ -118,14 +120,17 @@ export function createHttp(fetchImpl?: Fetch, lookup: Lookup = systemLookup): Ht
     if (addresses.length === 0 || addresses.some(isPrivateAddress)) throw new Error(PRIVATE);
   }
 
-  return async (start, { headers = {}, timeoutMs = 20_000, maxBytes = 10_000_000, truncate = false, publicOnly = false } = {}) => {
+  return async (start, { headers = {}, body, timeoutMs = 20_000, maxBytes = 10_000_000, truncate = false, publicOnly = false } = {}) => {
     const signal = AbortSignal.timeout(timeoutMs);
     let url = new URL(start);
+    let sent = headers;
+    let payload = body;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error(`Giao thức không hỗ trợ: ${url.protocol}`);
       if (publicOnly) await assertPublic(url);
       const response = await (publicOnly ? guarded : open)(url.href, {
-        headers: { 'user-agent': USER_AGENT, ...headers },
+        ...(payload === undefined ? {} : { method: 'POST', body: payload }),
+        headers: { 'user-agent': USER_AGENT, ...sent },
         redirect: 'manual',
         signal,
       }).catch((error: unknown) => {
@@ -134,7 +139,10 @@ export function createHttp(fetchImpl?: Fetch, lookup: Lookup = systemLookup): Ht
       const location = response.headers.get('location');
       if (response.status >= 300 && response.status < 400 && response.status !== 304 && location) {
         await response.body?.cancel();
-        url = new URL(location, url);
+        const next = new URL(location, url);
+        if (next.origin !== url.origin) sent = Object.fromEntries(Object.entries(sent).filter(([name]) => name.toLowerCase() !== 'authorization'));
+        payload = undefined;
+        url = next;
         continue;
       }
       const etag = response.headers.get('etag');

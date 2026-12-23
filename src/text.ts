@@ -78,7 +78,9 @@ export function escapeHtml(text: string): string {
 
 /** "free" matches "for FREE" but not "freeze"; Chinese words and "% off" have no word edge to check. */
 export function hasWord(text: string, word: string): boolean {
-  const start = /^[a-z0-9]/i.test(word) ? '(?<![a-z0-9])' : '';
-  const end = /[a-z0-9]$/i.test(word) ? '(?![a-z0-9])' : '';
-  return new RegExp(start + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + end, 'i').test(text);
+  const edge = '[\\p{Script=Latin}\\p{N}]';
+  const wanted = word.normalize('NFC');
+  const start = /^[\p{Script=Latin}\p{N}]/u.test(wanted) ? `(?<!${edge})` : '';
+  const end = /[\p{Script=Latin}\p{N}]$/u.test(wanted) ? `(?!${edge})` : '';
+  return new RegExp(start + wanted.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + end, 'iu').test(text.normalize('NFC'));
 }

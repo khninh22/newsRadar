@@ -1,8 +1,8 @@
-import { Activity, Bell, Bookmark, ChevronRight, Clock, Flag, LayoutDashboard, type LucideIcon, Menu, Monitor, Moon, Newspaper, Radar, Search, Sun, Ticket, TriangleAlert } from 'lucide-react';
+import { Activity, Bell, Bookmark, ChevronRight, Clock, Flag, Flame, LayoutDashboard, type LucideIcon, Menu, Monitor, Moon, Newspaper, Radar, Search, Settings, Sun, Ticket, TriangleAlert } from 'lucide-react';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { CATEGORIES } from '../../src/types.ts';
-import { filterQuery, HOME, NO_FILTER, OVERVIEW, type Theme, THEMES, type View } from '../../src/web/filter.ts';
+import { filterQuery, HOME, NO_FILTER, OVERVIEW, SETTINGS, type Theme, THEMES, type View } from '../../src/web/filter.ts';
 import { CommandPalette, type CommandItem } from '@/components/motion/command-palette';
 import { Drawer } from '@/components/motion/drawer';
 import { EASE_OUT, SPRING_LAYOUT } from '@/lib/ease';
@@ -11,7 +11,7 @@ import { NAMES, number, THEME_NAMES, VIEW_NAMES } from '@/lib/text';
 import { cn } from '@/lib/utils';
 import { Button, categoryHref, Count, Link, listHref, storyHref } from './parts';
 
-const VIEW_ICONS: Record<View, LucideIcon> = { important: Flag, saved: Bookmark, exploited: TriangleAlert, code: Ticket, ending: Clock, alerted: Bell };
+const VIEW_ICONS: Record<View, LucideIcon> = { hot: Flame, important: Flag, saved: Bookmark, exploited: TriangleAlert, code: Ticket, ending: Clock, alerted: Bell };
 const THEME_ICONS: Record<Theme, LucideIcon> = { auto: Monitor, light: Sun, dark: Moon };
 
 /** Where the last press was, so that a new theme opens from there. */
@@ -76,6 +76,7 @@ function SideNav({ data, id, onGo }: { data: PageData; id: string; onGo?: () => 
             <NavItem href={OVERVIEW} icon={LayoutDashboard} name="Tổng quan" active={page === 'overview'} onGo={onGo} />
             <NavItem href={HOME} icon={Newspaper} name="Tin mới" active={onList && filter.view === null && filter.source === ''} onGo={onGo} />
             <NavItem href="/status" icon={Activity} name="Tình trạng radar" active={page === 'status'} onGo={onGo} />
+            {data.owner ? <NavItem href={SETTINGS} icon={Settings} name="Cài đặt" active={page === 'settings'} onGo={onGo} /> : null}
           </ul>
           <h2 className={HEADING}>Lọc nhanh</h2>
           <ul className="space-y-px">
@@ -171,6 +172,7 @@ function useCommands(data: PageData): CommandItem[] {
       to('overview', 'Tổng quan', 'Trang', OVERVIEW, LayoutDashboard),
       to('news', 'Tin mới', 'Trang', HOME, Newspaper),
       to('status', 'Tình trạng radar', 'Trang', '/status', Activity),
+      ...(data.owner ? [to('settings', 'Cài đặt', 'Trang', SETTINGS, Settings)] : []),
       ...CATEGORIES.map((category) => to(`cat-${category}`, NAMES[category], 'Mục tin', categoryHref(NO_FILTER, category))),
       ...data.menu.views.map(({ view }) => to(`view-${view}`, VIEW_NAMES[view], 'Lọc nhanh', listHref(NO_FILTER, { view }), VIEW_ICONS[view])),
       ...top.map((story) => to(`story-${story.id}`, story.title, 'Nổi bật 24 giờ', storyHref(story.id, NO_FILTER))),

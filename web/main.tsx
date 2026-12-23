@@ -14,6 +14,7 @@ import { useStore } from '@/lib/store';
 import { MESSAGES } from '@/lib/text';
 import { News } from './app/news';
 import { Overview } from './app/overview';
+import { Settings } from './app/settings';
 import { Shell } from './app/shell';
 import { Missing, Status } from './app/status';
 
@@ -25,6 +26,7 @@ function Page() {
   if (data.page === 'list' || data.page === 'detail') return <News data={data} />;
   if (data.page === 'overview') return <Overview data={data} />;
   if (data.page === 'status') return <Status status={data.status} now={data.now} />;
+  if (data.page === 'settings') return <Settings settings={data.settings} />;
   return <Missing />;
 }
 

@@ -3,7 +3,7 @@ import { mainArticle, otherSourceCount } from './stories.ts';
 import { escapeHtml, truncate } from './text.ts';
 import { type Category, MINUTE } from './types.ts';
 
-const MESSAGE_LIMIT = 4096;
+export const MESSAGE_LIMIT = 4096;
 const MAX_ATTEMPTS = 5;
 const COMBINE_OVER = 5;
 
@@ -41,9 +41,11 @@ export interface StoryView {
   dealValue: string | null;
   dealRegion: string | null;
   dealExpiresAt: number | null;
+  /** The word of the owner that brought this story here. */
+  watched: string | null;
 }
 
-const LABELS: Record<Category, string> = {
+export const LABELS: Record<Category, string> = {
   security: '🔴 LỖ HỔNG',
   ai: '🤖 AI',
   tech: '💻 CÔNG NGHỆ',
@@ -56,7 +58,7 @@ export function formatStory(view: StoryView): string {
   const short = (value: string) => escapeHtml(truncate(value, 80));
   const render = (summary: string) =>
     [
-      `<b>${LABELS[view.category]}</b>${view.urgentCve ? ` · đang bị khai thác · ${escapeHtml(view.urgentCve)}` : ''}`,
+      `<b>${LABELS[view.category]}</b>${view.urgentCve ? ` · đang bị khai thác · ${escapeHtml(view.urgentCve)}` : ''}${view.watched ? ` · 👀 theo dõi “${short(view.watched)}”` : ''}`,
       `<b>${escapeHtml(truncate(view.title, 200))}</b>`,
       view.title === view.originalTitle ? '' : `<i>${escapeHtml(truncate(view.originalTitle, 200))}</i>`,
       escapeHtml(summary),
@@ -81,7 +83,7 @@ export function formatStory(view: StoryView): string {
 
 interface NotificationRow {
   key: string;
-  kind: 'urgent' | 'normal' | 'system';
+  kind: 'urgent' | 'normal' | 'brief' | 'system';
   story_id: number | null;
   text: string | null;
   attempts: number;
@@ -97,9 +99,12 @@ interface StoryRow {
   deal_value: string | null;
   deal_region: string | null;
   deal_expires_at: number | null;
+  watched: string | null;
 }
 
 function render(db: Db, row: NotificationRow): { html: string; buttons?: Button[]; translated: boolean } {
+  // Written by briefing.ts, links and all.
+  if (row.kind === 'brief') return { html: row.text ?? '', translated: true };
   if (row.story_id === null) return { html: escapeHtml(truncate(row.text ?? '', 1000)), translated: true };
   const story = db.prepare('SELECT * FROM stories WHERE id = ?').get(row.story_id) as StoryRow;
   const article = mainArticle(db, row.story_id);
@@ -118,6 +123,7 @@ function render(db: Db, row: NotificationRow): { html: string; buttons?: Button[
       dealValue: story.deal_value,
       dealRegion: story.deal_region,
       dealExpiresAt: story.deal_expires_at,
+      watched: story.watched,
     }),
     buttons: [
       { text: '👍', data: `fb:${row.story_id}:up` },

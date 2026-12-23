@@ -170,6 +170,7 @@ interface PendingStory {
   created_at: number;
   ai_attempts: number;
   urgent: 0 | 1;
+  watched: string | null;
 }
 
 export interface EnrichDeps {
@@ -185,11 +186,21 @@ const pauses = new WeakMap<LlmProvider['complete'], { until: number; failures: n
 
 const utcDay = (time: number) => new Date(time).toISOString().slice(0, 10);
 
-/** Sends at most one batch, so the caller's schedule also limits requests per minute. */
-export async function enrich({ db, providers, config, now, log }: EnrichDeps): Promise<void> {
-  const time = now();
-  db.prepare("UPDATE stories SET ai_status = 'skipped' WHERE ai_status = 'pending' AND created_at < ?").run(time - MAX_PENDING_AGE);
+export function countUsage(db: Db, provider: LlmProvider, tokens: number, time: number): void {
+  db.prepare(
+    `INSERT INTO ai_usage (day, provider, requests, tokens) VALUES (?, ?, 1, ?)
+     ON CONFLICT DO UPDATE SET requests = requests + 1, tokens = tokens + excluded.tokens`,
+  ).run(utcDay(time), provider.id, tokens);
+}
 
+/** Each failure in a row doubles the wait. */
+export function pauseProvider(provider: LlmProvider, time: number): void {
+  const failures = (pauses.get(provider.complete)?.failures ?? 0) + 1;
+  pauses.set(provider.complete, { failures, until: time + Math.min(MINUTE * 2 ** (failures - 1), MAX_PAUSE) });
+}
+
+/** Providers that may be asked now. `saving`: all of them are close to their daily limit. */
+export function openProviders(db: Db, providers: LlmProvider[], time: number): { usable: LlmProvider[]; saving: boolean } {
   const usedShare = (provider: LlmProvider) => {
     const used = db.prepare('SELECT requests, tokens FROM ai_usage WHERE day = ? AND provider = ?').get(utcDay(time), provider.id) as
       | { requests: number; tokens: number }
@@ -199,24 +210,33 @@ export async function enrich({ db, providers, config, now, log }: EnrichDeps): P
   const available = providers.filter((provider) => usedShare(provider) < 1 && (pauses.get(provider.complete)?.until ?? 0) <= time);
   const relaxed = available.filter((provider) => usedShare(provider) < SOFT_QUOTA);
   const saving = relaxed.length === 0;
-  const usable = saving ? available : relaxed;
+  return { usable: saving ? available : relaxed, saving };
+}
+
+/** Sends at most one batch, so the caller's schedule also limits requests per minute. */
+export async function enrich({ db, providers, config, now, log }: EnrichDeps): Promise<void> {
+  const time = now();
+  db.prepare("UPDATE stories SET ai_status = 'skipped' WHERE ai_status = 'pending' AND created_at < ?").run(time - MAX_PENDING_AGE);
+
+  const { usable, saving } = openProviders(db, providers, time);
   if (usable.length === 0) return;
 
   const pending = (
     db
       .prepare(
-        `SELECT s.id, s.category, s.created_at, s.ai_attempts,
+        `SELECT s.id, s.category, s.created_at, s.ai_attempts, s.watched,
            EXISTS (SELECT 1 FROM notifications n WHERE n.story_id = s.id AND n.kind = 'urgent') AS urgent
-         FROM stories s WHERE s.ai_status = 'pending'
-         ORDER BY urgent DESC, s.silent, s.category IN ('security', 'deal') DESC, s.created_at, s.id`,
+         FROM stories s WHERE s.ai_status = 'pending' AND s.muted = 0
+         ORDER BY urgent DESC, s.watched IS NULL, s.silent, s.category IN ('security', 'deal') DESC, s.created_at, s.id`,
       )
       .all() as PendingStory[]
   ).filter((story) => !saving || story.urgent || story.category === 'security' || story.category === 'deal');
 
   const { max_items, max_wait_minutes } = config.batching;
+  const shortest = Math.min(...Object.values(max_wait_minutes));
   const ready =
     pending.length >= max_items ||
-    pending.some((story) => story.urgent || time - story.created_at > max_wait_minutes[story.category] * MINUTE);
+    pending.some((story) => story.urgent || time - story.created_at > (story.watched === null ? max_wait_minutes[story.category] : shortest) * MINUTE);
   if (!ready) return;
 
   const attempts = pending[0]?.ai_attempts ?? 0;
@@ -230,14 +250,6 @@ export async function enrich({ db, providers, config, now, log }: EnrichDeps): P
   ).replaceAll('<', '\\u003c');
   const user = `Hôm nay là ${utcDay(time)}.\n<data>\n${data}\n</data>`;
 
-  const countUsage = (provider: LlmProvider, tokens: number) =>
-    db
-      .prepare(
-        `INSERT INTO ai_usage (day, provider, requests, tokens) VALUES (?, ?, 1, ?)
-         ON CONFLICT DO UPDATE SET requests = requests + 1, tokens = tokens + excluded.tokens`,
-      )
-      .run(utcDay(time), provider.id, tokens);
-
   let rejected = false;
   for (const provider of usable) {
     let reply: { text: string; tokens: number };
@@ -245,19 +257,18 @@ export async function enrich({ db, providers, config, now, log }: EnrichDeps): P
       reply = await provider.complete(SYSTEM_PROMPT, user);
     } catch (error) {
       log?.(`AI ${provider.id}: LỖI ${error instanceof Error ? error.message : String(error)}`);
-      countUsage(provider, 0);
+      countUsage(db, provider, 0, time);
       if (error instanceof LlmError && error.blame === 'batch') {
         rejected = true;
       } else {
-        const failures = (pauses.get(provider.complete)?.failures ?? 0) + 1;
-        pauses.set(provider.complete, { failures, until: time + Math.min(MINUTE * 2 ** (failures - 1), MAX_PAUSE) });
+        pauseProvider(provider, time);
       }
       continue;
     }
     pauses.delete(provider.complete);
     const answers = parseReply(reply.text);
     db.transaction(() => {
-      countUsage(provider, reply.tokens);
+      countUsage(db, provider, reply.tokens, time);
       for (const { story, source } of batch) saveAnswer(db, story, source, answers.get(story.id));
     })();
     log?.(`AI ${provider.id}: ${answers.size}/${batch.length} tin, ${reply.tokens} token`);

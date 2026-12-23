@@ -34,7 +34,9 @@ CREATE TABLE IF NOT EXISTS stories (
   deal_expires_at INTEGER,
   deal_code TEXT,
   deal_value TEXT,
-  deal_region TEXT
+  deal_region TEXT,
+  muted INTEGER NOT NULL DEFAULT 0,
+  watched TEXT
 );
 CREATE INDEX IF NOT EXISTS stories_status ON stories (ai_status, created_at);
 CREATE INDEX IF NOT EXISTS stories_created ON stories (created_at);
@@ -84,6 +86,22 @@ CREATE TABLE IF NOT EXISTS feedback (
   created_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS discussions (
+  story_id INTEGER PRIMARY KEY REFERENCES stories (id) ON DELETE CASCADE,
+  hn_id INTEGER,
+  points INTEGER NOT NULL DEFAULT 0,
+  comments INTEGER NOT NULL DEFAULT 0,
+  checked_at INTEGER NOT NULL,
+  gist TEXT,
+  gist_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS owner_keys (
+  hash TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS visitors (
   id INTEGER PRIMARY KEY,
   hash TEXT NOT NULL UNIQUE,
@@ -121,6 +139,13 @@ function dropAccounts(db: Db): void {
   db.exec('BEGIN; DROP TABLE marks; DROP TABLE IF EXISTS login_codes; DROP TABLE IF EXISTS sessions; DROP TABLE IF EXISTS people; COMMIT');
 }
 
+/** Databases made before these columns existed get them here. */
+function addColumns(db: Db): void {
+  const columns = db.prepare("SELECT name FROM pragma_table_info('stories')").pluck().all();
+  if (!columns.includes('muted')) db.exec('ALTER TABLE stories ADD COLUMN muted INTEGER NOT NULL DEFAULT 0');
+  if (!columns.includes('watched')) db.exec('ALTER TABLE stories ADD COLUMN watched TEXT');
+}
+
 export function openDb(path: string): Db {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new Database(path);
@@ -128,6 +153,7 @@ export function openDb(path: string): Db {
   db.pragma('foreign_keys = ON');
   dropAccounts(db);
   db.exec(SCHEMA);
+  addColumns(db);
   setupSearch(db);
   return db;
 }
@@ -135,4 +161,5 @@ export function openDb(path: string): Db {
 /** Saved stories are kept however old they get. */
 export function prune(db: Db, now: number, days: number): void {
   db.prepare('DELETE FROM stories WHERE created_at < ? AND id NOT IN (SELECT story_id FROM marks WHERE saved_at IS NOT NULL)').run(now - days * DAY);
+  db.prepare('DELETE FROM owner_keys WHERE expires_at <= ?').run(now);
 }
