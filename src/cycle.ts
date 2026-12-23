@@ -5,6 +5,7 @@ import type { Config } from './config.ts';
 import type { Db } from './db.ts';
 import { discuss } from './discuss.ts';
 import type { Http } from './http.ts';
+import { writeKeyPoints } from './keypoints.ts';
 import { labelStories } from './keywords.ts';
 import { deliver, type Messenger } from './notify.ts';
 import { queueAlerts } from './score.ts';
@@ -41,6 +42,7 @@ export async function runCycle(deps: CycleDeps): Promise<void> {
     ['briefing', () => queueBriefing(deps.db, deps.now(), deps.address ?? null)],
     ['deliver', () => deliver(deps)],
     ['discuss', () => discuss(deps)],
+    ['keypoints', () => writeKeyPoints(deps)],
   ];
   for (const [name, run] of stages) {
     try {

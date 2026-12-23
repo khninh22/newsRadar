@@ -155,6 +155,17 @@ export function StoryPane({ story, stories, filter, now }: { story: Detail; stor
           </div>
         ) : null}
         <p className="mt-4 text-base leading-relaxed">{story.summary}</p>
+        {story.keyPoints ? (
+          <section className="mt-5 rounded-xl border bg-card p-4">
+            <h2 className={H2}>Ý chính của bài</h2>
+            <ul className="list-disc space-y-2.5 pl-4.5 leading-relaxed marker:text-primary">
+              {story.keyPoints.points.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs text-muted-foreground">AI tóm tắt từ bài của {story.keyPoints.source}, có thể sai sót.</p>
+          </section>
+        ) : null}
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <ButtonLink look="primary" outside href={story.link} className="group">
             Đọc bài gốc

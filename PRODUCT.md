@@ -28,7 +28,7 @@ Four kinds of tech news that are normally followed in separate places (vulnerabi
 ## Capabilities and Constraints
 
 - Views: all, four categories, hot (several sources or a lively discussion), important, exploited, has a code, ending soon, alerted on Telegram, saved. Search, time range, sort, per source filter, show or hide summaries, show or hide expired deals.
-- Story page: original title, summary, reason, facts, every source, what the Hacker News community says, related stories, save, previous and next.
+- Story page: original title, summary, the main points of the article for important news, reason, facts, every source, what the Hacker News community says, related stories, save, previous and next.
 - Anyone with the link can read without signing in. Saved and read marks belong to each browser.
 - Only the owner signs in, with a one-time link from the Telegram bot, to change settings: keywords to watch or block, alert thresholds, the daily briefing, learning from 👍👎, and sources on, off or added. Changes work at once.
 - Telegram also sends one briefing a day.

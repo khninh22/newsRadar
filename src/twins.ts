@@ -58,6 +58,7 @@ function join(db: Db, into: number, from: number): void {
   ).run(ids);
   db.prepare('INSERT OR IGNORE INTO feedback (story_id, vote, created_at) SELECT @into, vote, created_at FROM feedback WHERE story_id = @from').run(ids);
   db.prepare('UPDATE OR IGNORE discussions SET story_id = @into WHERE story_id = @from').run(ids);
+  db.prepare('UPDATE OR IGNORE key_points SET story_id = @into WHERE story_id = @from').run(ids);
   // One event is announced once: what was sent stays on record, what still waits is dropped when the other telling already has an alert.
   db.prepare("DELETE FROM notifications WHERE story_id = @from AND status <> 'sent' AND EXISTS (SELECT 1 FROM notifications n WHERE n.story_id = @into)").run(ids);
   db.prepare('UPDATE notifications SET story_id = @into WHERE story_id = @from').run(ids);

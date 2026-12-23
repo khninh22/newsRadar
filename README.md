@@ -36,6 +36,7 @@ Xem trang Limits trong tài khoản Groq và sửa hạn mức trong `config.yam
 - Nhắn `/stats` cho bot để xem số tin, hạn mức AI đã dùng và nguồn đang lỗi.
 - Mục **Đang nóng** xếp tin 3 ngày qua theo số nguồn cùng đưa, rồi tới số điểm trên Hacker News (từ 100 điểm trở lên thì một nguồn cũng tính).
 - Tin nào được bàn trên Hacker News thì có phần **Cộng đồng nói gì** với link thảo luận. Từ 30 bình luận trở lên, AI tóm tắt vài bình luận đầu, tối đa 12 tin mỗi ngày.
+- Tin bảo mật, AI, công nghệ được chấm từ 4/5 có thêm **Ý chính của bài**: 3-5 ý AI viết từ bài gốc. Tối đa 60 lượt mỗi 24 giờ, chỉ dùng dịch vụ AI cuối danh sách trong `config.yaml` và dừng khi đã dùng hết nửa hạn mức ngày của nó. Trang gốc chặn đọc hoặc quá ngắn thì tin không có phần này.
 
 ## Chỉnh qua bot và trang Cài đặt
 

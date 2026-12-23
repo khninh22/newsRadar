@@ -88,6 +88,8 @@ export interface Detail extends Story {
   articles: Article[];
   /** What people say in that thread, in short. */
   gist: string | null;
+  /** What the article says, for reading here. `source` published that article. */
+  keyPoints: { points: string[]; source: string } | null;
   related: Story[];
 }
 
@@ -260,6 +262,13 @@ function relatedStories(db: Db, row: StoryRow, articles: Article[], visitor: num
   return storiesById(db, ids.slice(0, RELATED_LIMIT), visitor);
 }
 
+function keyPointsOf(db: Db, id: number): Detail['keyPoints'] {
+  const row = db.prepare('SELECT points, source_name FROM key_points WHERE story_id = ? AND points IS NOT NULL').get(id) as
+    | { points: string; source_name: string }
+    | undefined;
+  return row ? { points: (JSON.parse(row.points) as string[]).map(tidy), source: row.source_name } : null;
+}
+
 export function getDetail(db: Db, id: number, visitor: number): Detail | null {
   const row = db.prepare(`SELECT ${COLUMNS} FROM stories s WHERE s.id = @id AND ${VISIBLE}`).get({ id, visitor }) as StoryRow | undefined;
   if (!row) return null;
@@ -274,6 +283,7 @@ export function getDetail(db: Db, id: number, visitor: number): Detail | null {
     cves: [...cvesOf(row, articles)],
     articles,
     gist: (db.prepare('SELECT gist FROM discussions WHERE story_id = ?').pluck().get(id) as string | null | undefined) ?? null,
+    keyPoints: keyPointsOf(db, id),
     related: relatedStories(db, row, articles, visitor),
   };
 }

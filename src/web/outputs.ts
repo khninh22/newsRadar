@@ -53,6 +53,7 @@ function one(deps: OutputDeps, id: number) {
   return {
     ...toPublic(deps, story),
     original_title: story.originalTitle,
+    key_points: story.keyPoints?.points ?? [],
     reason: story.reason,
     cves: story.cves,
     discussion_summary: story.gist,
@@ -102,7 +103,7 @@ const TOOLS: Record<string, Tool> = {
       return list(deps, new URLSearchParams(given.map(([name, value]): [string, string] => [name, String(value)])));
     },
   ),
-  get_story: tool('One story with its summary, every source that told it, CVE numbers, and what people say on Hacker News.', z.object({ id: z.number().int().min(1) }), (deps, { id }) => one(deps, id)),
+  get_story: tool('One story with its summary, the main points of the article when there are any, every source that told it, CVE numbers, and what people say on Hacker News.', z.object({ id: z.number().int().min(1) }), (deps, { id }) => one(deps, id)),
   get_highlights: tool('The most important stories of the last 24 hours, and the deals that end soonest.', z.object({}), (deps) => {
     const { top, ending } = getDigest(deps.db, deps.now(), NOBODY);
     return { top: top.map((story) => toPublic(deps, story)), ending: ending.map((story) => toPublic(deps, story)) };

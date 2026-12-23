@@ -96,6 +96,15 @@ CREATE TABLE IF NOT EXISTS discussions (
   gist_at INTEGER
 );
 
+CREATE TABLE IF NOT EXISTS key_points (
+  story_id INTEGER PRIMARY KEY REFERENCES stories (id) ON DELETE CASCADE,
+  points TEXT,
+  source_name TEXT,
+  attempts INTEGER NOT NULL,
+  requests INTEGER NOT NULL,
+  tried_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS owner_keys (
   hash TEXT PRIMARY KEY,
   kind TEXT NOT NULL,
