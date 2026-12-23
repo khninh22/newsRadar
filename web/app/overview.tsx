@@ -1,7 +1,7 @@
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Flag, type LucideIcon, Newspaper, Ticket, TriangleAlert } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { ReactNode } from 'react';
-import { CATEGORIES } from '../../src/types.ts';
+import { CATEGORIES, sourceState } from '../../src/types.ts';
 import { NO_FILTER } from '../../src/web/filter.ts';
 import type { Overview as Numbers, Status, Story } from '../../src/web/queries.ts';
 import { BarChart, BarChartLegend, BarChartPlot, BarChartTooltip } from '@/components/charts/bar-chart';
@@ -127,8 +127,17 @@ function Sections({ counts }: { counts: Numbers['categories'] }) {
 const SOURCE_STATES = [
   { id: 'ok', label: 'Ổn', color: 'var(--success)' },
   { id: 'failing', label: 'Đang lỗi', color: 'var(--danger)' },
-  { id: 'new', label: 'Chưa chạy', color: 'var(--quiet)' },
+  { id: 'retrying', label: 'Đang thử lại', color: 'var(--quiet)' },
+  { id: 'new', label: 'Chưa chạy', color: 'var(--border-strong)' },
 ];
+
+/** The state of all sources in one line. */
+export function sourcesNote(sources: Status['sources']): string {
+  const count = (state: string) => sources.filter((source) => sourceState(source) === state).length;
+  const [failing, retrying] = [count('failing'), count('retrying')];
+  if (failing + retrying === 0) return `Cả ${sources.length} nguồn đều ổn`;
+  return [failing > 0 ? `${failing} trong ${sources.length} nguồn đang lỗi` : `${sources.length} nguồn, không nguồn nào lỗi`, retrying > 0 ? `${retrying} đang thử lại` : ''].filter(Boolean).join(', ');
+}
 
 /** One bar per source, failing ones first. */
 export function Sources({ sources, now, legend = true }: { sources: Status['sources']; now: number; legend?: boolean }) {
@@ -140,7 +149,7 @@ export function Sources({ sources, now, legend = true }: { sources: Status['sour
         // Two feeds of one site carry the same name.
         id: `${index} ${source.name}`,
         label: source.name,
-        status: source.failures > 0 ? 'failing' : source.lastSuccessAt === null ? 'new' : 'ok',
+        status: sourceState(source),
         description: source.failures > 0 ? (source.error ?? 'Lỗi') : source.lastSuccessAt === null ? '' : `Lấy được ${ago(source.lastSuccessAt, now)}`,
       }))}
     >
@@ -199,7 +208,6 @@ function Top({ stories, now }: { stories: Story[]; now: number }) {
 
 export function Overview({ data }: { data: Extract<PageData, { page: 'overview' }> }) {
   const { overview, digest, status, now } = data;
-  const failing = status.sources.filter((source) => source.failures > 0).length;
   const week = Object.values(overview.categories).reduce((sum, count) => sum + count, 0);
   const fortnight = overview.days.reduce((sum, day) => sum + day.total, 0);
   const flagged = overview.days.reduce((sum, day) => sum + day.important, 0);
@@ -265,7 +273,7 @@ export function Overview({ data }: { data: Extract<PageData, { page: 'overview' 
               </ol>
             )}
           </Card>
-          <Card order={8} title="Radar" note={failing === 0 ? `Cả ${status.sources.length} nguồn đều ổn` : `${failing} trong ${status.sources.length} nguồn đang lỗi`} action={<More href="/status">Chi tiết</More>}>
+          <Card order={8} title="Radar" note={sourcesNote(status.sources)} action={<More href="/status">Chi tiết</More>}>
             <Sources sources={status.sources} now={now} legend={false} />
             <h3 className="mt-5 mb-3 text-xs font-medium text-muted-foreground">AI hôm nay</h3>
             <Usage ai={status.ai} />

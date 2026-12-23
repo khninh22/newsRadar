@@ -5,7 +5,7 @@ import type { Db } from './db.ts';
 import type { Http } from './http.ts';
 import { deliver, type Messenger } from './notify.ts';
 import { queueAlerts } from './score.ts';
-import { DAY, type Source } from './types.ts';
+import { DAY, FAILING_FROM, type Source } from './types.ts';
 
 export interface CycleDeps {
   db: Db;
@@ -46,7 +46,7 @@ export function statsText(db: Db, sources: Source[], now: number): string {
     tokens: number;
   }[];
   const names = new Map(sources.map((source) => [source.id, source.name]));
-  const failing = (db.prepare('SELECT source_id FROM sources_state WHERE failures > 0 ORDER BY source_id').all() as { source_id: string }[]).flatMap(
+  const failing = (db.prepare('SELECT source_id FROM sources_state WHERE failures >= ? ORDER BY source_id').all(FAILING_FROM) as { source_id: string }[]).flatMap(
     (row) => names.get(row.source_id) ?? [],
   );
   return [

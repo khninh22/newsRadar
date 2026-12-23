@@ -76,6 +76,9 @@ test('stats report volumes, quota use and failing sources', async () => {
   pages['https://feed.test/rss'] = rss([{ title: 'A', link: 'https://n.test/a', date: NOW }]);
   await runCycle(deps);
   deps.db.prepare("INSERT INTO ai_usage VALUES ('2026-12-20', 'groq', 3, 4500)").run();
+  // One miss is not worth a word yet, the third in a row is.
+  expect(statsText(deps.db, deps.sources, NOW)).toContain('Nguồn lỗi (0/2)');
+  deps.db.prepare('UPDATE sources_state SET failures = 3 WHERE failures > 0').run();
   const text = statsText(deps.db, deps.sources, NOW);
   expect(text).toContain('Tin mới 24 giờ: 1');
   expect(text).toContain('groq: 3 lượt, 4500 token');

@@ -3,7 +3,7 @@ import type { Db } from '../db.ts';
 import { toMatchQuery } from '../search.ts';
 import { type Article, mainArticle } from '../stories.ts';
 import { extractCves, jaccard, titleTokens } from '../text.ts';
-import { type Category, DAY, type Source } from '../types.ts';
+import { type Category, DAY, type Source, type SourceState, sourceState } from '../types.ts';
 import { AHEAD, dayOf, type Filter, moveDay, startOf, STRIP_DAYS, type View, VIEW_NAMES } from './filter.ts';
 
 export const PAGE_SIZE = 30;
@@ -303,6 +303,9 @@ export interface Status {
   waiting: number;
 }
 
+/** Sources in trouble come first, the rest keep the order of the file. */
+const URGENCY: Record<SourceState, number> = { failing: 0, retrying: 1, new: 2, ok: 2 };
+
 export function getStatus(db: Db, sources: Source[], config: Config, now: number): Status {
   const count = (sql: string, ...params: unknown[]) => db.prepare(sql).pluck().get(...params) as number;
   const state = db.prepare('SELECT last_success_at, failures, failing_since, last_error FROM sources_state WHERE source_id = ?');
@@ -322,7 +325,7 @@ export function getStatus(db: Db, sources: Source[], config: Config, now: number
           error: row?.last_error ?? null,
         };
       })
-      .sort((a, b) => Number(b.failures > 0) - Number(a.failures > 0)),
+      .sort((a, b) => URGENCY[sourceState(a)] - URGENCY[sourceState(b)]),
     ai: config.ai.providers.map((provider) => {
       const row = usage.get(day, provider.id) as { requests: number; tokens: number } | undefined;
       return { id: provider.id, requests: row?.requests ?? 0, maxRequests: provider.max_requests_per_day, tokens: row?.tokens ?? 0, maxTokens: provider.max_tokens_per_day };

@@ -1,15 +1,15 @@
 import { motion } from 'motion/react';
+import { sourceState } from '../../src/types.ts';
 import type { Status as Numbers } from '../../src/web/queries.ts';
 import { NumberTicker } from '@/components/motion/number-ticker';
 import { EASE_OUT } from '@/lib/ease';
 import { ago, NAMES, number } from '@/lib/text';
 import { cn } from '@/lib/utils';
-import { Card, Sources, Usage } from './overview';
+import { Card, Sources, sourcesNote, Usage } from './overview';
 import { ButtonLink, Panel, Time } from './parts';
 import { HOME } from '../../src/web/filter.ts';
 
 export function Status({ status, now }: { status: Numbers; now: number }) {
-  const failing = status.sources.filter((source) => source.failures > 0).length;
   const figures: [string, number][] = [
     ['Tin đang lưu', status.stories],
     ['Thu thập 24 giờ', status.today],
@@ -33,7 +33,7 @@ export function Status({ status, now }: { status: Numbers; now: number }) {
           ))}
         </dl>
         <div className="grid gap-3 *:min-w-0 lg:gap-4 xl:grid-cols-3">
-          <Card order={4} title="Nguồn tin" note={failing === 0 ? `Cả ${status.sources.length} nguồn đều ổn.` : `${failing} trong ${status.sources.length} nguồn đang lỗi. Radar tự thử lại.`} className="xl:col-span-2">
+          <Card order={4} title="Nguồn tin" note={sourcesNote(status.sources)} className="xl:col-span-2">
             <Sources sources={status.sources} now={now} />
           </Card>
           <Card order={5} title="AI hôm nay" note="Hạn mức tính lại lúc 7 giờ sáng. Radar chỉ dùng tới 80%.">
@@ -64,7 +64,8 @@ export function Status({ status, now }: { status: Numbers; now: number }) {
               </thead>
               <tbody>
                 {status.sources.map((source) => {
-                  const bad = source.failures > 0;
+                  const state = sourceState(source);
+                  const bad = state === 'failing';
                   return (
                     <tr key={source.name} className="border-t align-top transition-colors hover:bg-card">
                       <th scope="row" className="px-2 py-2.5 font-medium">
@@ -75,10 +76,10 @@ export function Status({ status, now }: { status: Numbers; now: number }) {
                       <td className="px-2 py-2.5 text-muted-foreground">{source.lastSuccessAt === null ? 'chưa lần nào' : <Time at={source.lastSuccessAt} now={now} />}</td>
                       <td className="px-2 py-2.5">
                         <span className="flex items-center gap-2">
-                          <i aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', bad ? 'bg-danger' : source.lastSuccessAt === null ? 'bg-quiet' : 'bg-success')} />
-                          <span className={cn(bad && 'font-medium text-danger')}>{bad ? `Lỗi${source.failingSince === null ? '' : ` từ ${ago(source.failingSince, now)}`}` : source.lastSuccessAt === null ? 'Chưa chạy' : 'Ổn'}</span>
+                          <i aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', bad ? 'bg-danger' : state === 'ok' ? 'bg-success' : 'bg-quiet')} />
+                          <span className={cn(bad && 'font-medium text-danger')}>{bad ? `Lỗi${source.failingSince === null ? '' : ` từ ${ago(source.failingSince, now)}`}` : state === 'retrying' ? 'Đang thử lại' : state === 'new' ? 'Chưa chạy' : 'Ổn'}</span>
                         </span>
-                        {bad && source.error ? <small className="mt-0.5 block max-w-md text-xs break-words text-muted-foreground">{source.error}</small> : null}
+                        {source.failures > 0 && source.error ? <small className="mt-0.5 block max-w-md text-xs break-words text-muted-foreground">{source.error}</small> : null}
                       </td>
                     </tr>
                   );

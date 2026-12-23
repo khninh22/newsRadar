@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { loadConfig } from '../src/config.ts';
 import { type Db, openDb, prune } from '../src/db.ts';
 import { addArticle } from '../src/stories.ts';
-import { DAY, HOUR, type RawItem, type Source } from '../src/types.ts';
+import { DAY, HOUR, type RawItem, type Source, sourceState } from '../src/types.ts';
 import { weekSteps } from '../src/web/filter.ts';
 import type { PageData } from '../src/web/page.ts';
 import { createApp } from '../src/web/server.ts';
@@ -446,4 +446,13 @@ test('minor stories are hidden until asked for, but search and saved still show 
   expect(await listed('/?q=hiếm')).toEqual([minor]);
   await post(`/s/${minor}/save`, { on: '1' });
   expect(await listed('/?view=saved')).toEqual([minor]);
+});
+
+test('a source counts as failing from the third miss in a row, and those come first', async () => {
+  expect([0, 1, 2, 3].map((failures) => sourceState({ failures, lastSuccessAt: NOW }))).toEqual(['ok', 'retrying', 'retrying', 'failing']);
+  expect(sourceState({ failures: 0, lastSuccessAt: null })).toBe('new');
+  db.prepare("INSERT INTO sources_state (source_id, last_success_at, failures) VALUES ('a', ?, 1), ('b', ?, 3)").run(NOW, NOW);
+  const page = await data('/status');
+  if (page.page !== 'status') throw new Error('no status');
+  expect(page.status.sources.slice(0, 2).map((source) => source.name)).toEqual(['Beta', 'Alpha']);
 });

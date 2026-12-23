@@ -24,6 +24,15 @@ export interface Source {
   only: string[];
 }
 
+/** One or two misses in a row are mostly a passing network fault, and the radar tries again by itself. */
+export const FAILING_FROM = 3;
+export type SourceState = 'failing' | 'retrying' | 'new' | 'ok';
+export function sourceState({ failures, lastSuccessAt }: { failures: number; lastSuccessAt: number | null }): SourceState {
+  if (failures >= FAILING_FROM) return 'failing';
+  if (failures > 0) return 'retrying';
+  return lastSuccessAt === null ? 'new' : 'ok';
+}
+
 export interface RawItem {
   title: string;
   url: string;
