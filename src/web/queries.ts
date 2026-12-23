@@ -3,29 +3,20 @@ import type { Db } from '../db.ts';
 import { toMatchQuery } from '../search.ts';
 import { type Article, mainArticle } from '../stories.ts';
 import { extractCves, jaccard, titleTokens } from '../text.ts';
-import { CATEGORIES, type Category, DAY, HOUR, type Source } from '../types.ts';
+import { type Category, DAY, type Source } from '../types.ts';
+import { AHEAD, dayOf, type Filter, moveDay, startOf, STRIP_DAYS, type View, VIEW_NAMES } from './filter.ts';
 
 export const PAGE_SIZE = 30;
-const MAX_QUERY = 100;
 const RELATED_WINDOW = 14 * DAY;
 const RELATED_SIMILARITY = 0.2;
 const RELATED_SHARED_WORDS = 2;
 const RELATED_LIMIT = 5;
 const DIGEST_LIMIT = 5;
-export const STRIP_DAYS = 7;
-/** Readers are in Vietnam, 7 hours ahead of UTC all year. */
-const AHEAD = 7 * HOUR;
-
-/** The date in Vietnam, as 2026-12-21. */
-export const dayOf = (time: number) => new Date(time + AHEAD).toISOString().slice(0, 10);
-const startOf = (day: string) => Date.parse(day) - AHEAD;
-export const moveDay = (day: string, by: number) => new Date(Date.parse(day) + by * DAY).toISOString().slice(0, 10);
-const isDay = (text: string) => /^20\d\d-\d\d-\d\d$/.test(text) && !Number.isNaN(Date.parse(text)) && moveDay(text, 0) === text;
-
+const TREND_DAYS = 14;
 const ENDING_WINDOW = 7 * DAY;
 
-/** Quick views, in menu order. The conditions run on `stories s`. */
-const VIEWS = {
+/** What each quick view asks of `stories s`. */
+const VIEWS: Record<View, string> = {
   important: 's.importance >= 4',
   saved: 's.id IN (SELECT story_id FROM marks WHERE visitor_id = @visitor AND saved_at IS NOT NULL)',
   exploited: "EXISTS (SELECT 1 FROM articles a WHERE a.story_id = s.id AND a.source_id = 'cisa_kev')",
@@ -33,52 +24,6 @@ const VIEWS = {
   ending: `s.deal_expires_at BETWEEN @now AND @now + ${ENDING_WINDOW}`,
   alerted: "EXISTS (SELECT 1 FROM notifications n WHERE n.story_id = s.id AND n.status = 'sent')",
 };
-export type View = keyof typeof VIEWS;
-const VIEW_NAMES = Object.keys(VIEWS) as View[];
-
-export interface Filter {
-  category: Category | null;
-  view: View | null;
-  sort: 'new' | 'top';
-  source: string;
-  /** One day in Vietnam, or empty for all of them. */
-  day: string;
-  q: string;
-  expired: boolean;
-  page: number;
-}
-
-export function parseFilter(params: URLSearchParams): Filter {
-  const day = params.get('day') ?? '';
-  const page = Number(params.get('page'));
-  return {
-    category: CATEGORIES.find((category) => category === params.get('cat')) ?? null,
-    view: VIEW_NAMES.find((view) => view === params.get('view')) ?? null,
-    sort: params.get('sort') === 'top' ? 'top' : 'new',
-    source: params.get('source') ?? '',
-    day: isDay(day) ? day : '',
-    q: (params.get('q') ?? '').trim().slice(0, MAX_QUERY),
-    expired: params.get('expired') === '1',
-    page: Number.isInteger(page) && page >= 1 && page <= 100_000 ? page : 1,
-  };
-}
-
-/** The query string that brings this filter back, with defaults left out. */
-export function filterQuery(filter: Filter, change: Partial<Filter> = {}): string {
-  const next = { ...filter, page: 1, ...change };
-  const params = new URLSearchParams();
-  if (next.category) params.set('cat', next.category);
-  if (next.view) params.set('view', next.view);
-  if (next.source) params.set('source', next.source);
-  if (next.day) params.set('day', next.day);
-  if (next.q) params.set('q', next.q);
-  if (next.sort !== 'new') params.set('sort', next.sort);
-  if (next.expired) params.set('expired', '1');
-  if (next.page > 1) params.set('page', String(next.page));
-  const query = params.toString();
-  return query && `?${query}`;
-}
-
 interface StoryRow {
   id: number;
   category: Category;
@@ -230,8 +175,13 @@ export function listStories(db: Db, filter: Filter, now: number, visitor: number
   return { stories: storiesById(db, ids, visitor), counts, total, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), days };
 }
 
+export interface WayOut {
+  drop: 'category' | 'view' | 'day' | 'source';
+  count: number;
+}
+
 /** For a list that came out empty: which single condition to drop, and how many stories that brings. Most first. */
-export function getWaysOut(db: Db, filter: Filter, now: number, visitor: number): { drop: 'category' | 'view' | 'day' | 'source'; count: number }[] {
+export function getWaysOut(db: Db, filter: Filter, now: number, visitor: number): WayOut[] {
   const options = (['category', 'view', 'day', 'source'] as const).filter((name) => filter[name]);
   return options
     .map((drop) => {
@@ -377,5 +327,49 @@ export function getStatus(db: Db, sources: Source[], config: Config, now: number
     today: count('SELECT count(*) FROM stories WHERE created_at >= ?', now - DAY),
     alerted: count("SELECT count(*) FROM notifications WHERE status = 'sent' AND kind <> 'system' AND created_at >= ?", now - DAY),
     waiting: count("SELECT count(*) FROM stories WHERE ai_status = 'pending'"),
+  };
+}
+
+export interface Overview {
+  /** The last 24 hours against the 24 before. */
+  fresh: { now: number; before: number };
+  important: { now: number; before: number };
+  /** The last 7 days against the 7 before. */
+  exploited: { now: number; before: number };
+  deals: { live: number; ending: number };
+  /** Two weeks, oldest first. */
+  days: { day: string; total: number; important: number }[];
+  /** The last 7 days. */
+  categories: Record<Category, number>;
+}
+
+export function getOverview(db: Db, now: number): Overview {
+  const today = dayOf(now);
+  const first = moveDay(today, 1 - TREND_DAYS);
+  const stories = db
+    .prepare(`SELECT * FROM (SELECT s.category, s.importance, ${PUBLISHED} AS published, ${VIEWS.exploited} AS exploited FROM stories s WHERE ${VISIBLE}) WHERE published >= ?`)
+    .all(Math.min(startOf(first), now - 14 * DAY)) as { category: Category; importance: number | null; published: number; exploited: number }[];
+  const isImportant = (story: (typeof stories)[number]) => (story.importance ?? 0) >= 4;
+  const compare = (span: number, wanted: (story: (typeof stories)[number]) => boolean = () => true) => {
+    const age = stories.filter(wanted).map((story) => now - story.published);
+    return { now: age.filter((gap) => gap < span).length, before: age.filter((gap) => gap >= span && gap < 2 * span).length };
+  };
+  const days = Array.from({ length: TREND_DAYS }, (_, i) => ({ day: moveDay(first, i), total: 0, important: 0 }));
+  const categories: Record<Category, number> = { security: 0, ai: 0, tech: 0, deal: 0 };
+  for (const story of stories) {
+    const day = days.find((other) => other.day === dayOf(story.published));
+    if (day) {
+      day.total++;
+      if (isImportant(story)) day.important++;
+    }
+    if (now - story.published < 7 * DAY) categories[story.category]++;
+  }
+  return {
+    fresh: compare(DAY),
+    important: compare(DAY, isImportant),
+    exploited: compare(7 * DAY, (story) => story.exploited === 1),
+    deals: db.prepare(`SELECT count(*) AS live, count(*) FILTER (WHERE ${VIEWS.ending}) AS ending FROM stories s WHERE ${VISIBLE} AND s.category = 'deal' AND ${LIVE}`).get({ now }) as Overview['deals'],
+    days,
+    categories,
   };
 }

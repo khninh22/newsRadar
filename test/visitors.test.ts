@@ -9,6 +9,7 @@ import { type Db, openDb } from '../src/db.ts';
 import { addArticle } from '../src/stories.ts';
 import { DAY } from '../src/types.ts';
 import { ensureVisitor, findVisitor, NOBODY, newToken } from '../src/visitors.ts';
+import type { PageData } from '../src/web/page.ts';
 import { createApp } from '../src/web/server.ts';
 import { item, NOW, source } from './helpers.ts';
 
@@ -43,6 +44,10 @@ test('tokens are not readable in the database, and made-up ones are refused', ()
 const HOST = 'https://tin.example.workers.dev';
 const app = () => createApp({ db, sources: [source()], config: loadConfig('config.yaml'), now: () => NOW, open: true });
 const get = (path: string, cookie = '') => app().request(HOST + path, { headers: cookie ? { cookie } : {} });
+const stories = async (path: string, cookie: string) => {
+  const page = (await (await app().request(HOST + path, { headers: { accept: 'application/json', ...(cookie && { cookie }) } })).json()) as PageData;
+  return page.page === 'list' ? page.list.stories : [];
+};
 const save = (id: number, cookie = '') =>
   app().request(`${HOST}/s/${id}/save`, { method: 'POST', body: new URLSearchParams({ on: '1' }), headers: { origin: HOST, ...(cookie && { cookie }) } });
 const cookieOf = (response: Response) => /visitor=[^;]+/.exec(response.headers.get('set-cookie') ?? '')?.[0] ?? '';
@@ -67,17 +72,17 @@ test('each browser has its own saved and read stories', async () => {
   const two = cookieOf(await get('/'));
   await save(storyId, one);
   await get(`/s/${storyId}`, two);
-  const row = async (cookie: string, path = '/') => /class="(item[^"]*)" data-story/.exec(await (await get(path, cookie)).text())?.[1];
-  expect(await row(one, '/?view=saved')).toBe('item');
-  expect(await row(two, '/?view=saved')).toBeUndefined();
-  expect([await row(one), await row(two), await row('')]).toEqual(['item', 'item read', 'item']);
+  const marks = async (cookie: string, path = '/') => (await stories(path, cookie)).map(({ read, saved }) => ({ read, saved }));
+  expect(await marks(one, '/?view=saved')).toEqual([{ read: false, saved: true }]);
+  expect(await marks(two, '/?view=saved')).toEqual([]);
+  expect(await marks(two)).toEqual([{ read: true, saved: false }]);
+  expect(await marks('')).toEqual([{ read: false, saved: false }]);
 });
 
 test('saving works on the very first visit', async () => {
   const { storyId } = addArticle(db, source(), item(), NOW, { silent: false });
   const response = await save(storyId);
-  const list = await (await get('/?view=saved', cookieOf(response))).text();
-  expect(list).toContain(`data-story="${storyId}"`);
+  expect((await stories('/?view=saved', cookieOf(response))).map((story) => story.id)).toEqual([storyId]);
 });
 
 test('a database from the time of accounts opens with its stories', () => {

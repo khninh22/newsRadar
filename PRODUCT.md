@@ -30,14 +30,14 @@ Four kinds of tech news that are normally followed in separate places (vulnerabi
 - Views: all, four categories, important, exploited, has a code, ending soon, alerted on Telegram, saved. Search, time range, sort, per source filter, show or hide summaries, show or hide expired deals.
 - Story page: original title, summary, reason, facts, every source, related stories, save, previous and next.
 - Anyone with the link can read; there is no sign-in. Saved and read marks belong to each browser.
-- HTML rendered on the server with Hono, plain CSS and one small script. Everything works without script. The content security policy allows only files of this site: no inline style, no inline script, no outside images or fonts.
+- The Hono server sends the data of each page; a React app built with Vite draws it. JavaScript is required: without it the page only asks to turn it on. The content security policy allows only files of this site: no inline script, styles only from this site or with the nonce of the page, no outside images or fonts.
 - Free to operate. No games and no physical goods.
 - Stories have no pictures.
 
 ## Brand Commitments
 
 - The name is News Radar. The interface is in Vietnamese, in short everyday words.
-- The user liked how clean the freebie-radar project looks. The user rejected the earlier looks of this web as ugly, not full enough and not compact enough, and asked for tidy bars.
+- On 2026-12-23 the user chose the clean dashboard look of PaceUI (one ground, cards with hairlines, one blue accent, compact menu) and approved it. The user liked how clean the freebie-radar project looks. The user rejected the earlier looks of this web as ugly, not full enough and not compact enough, and asked for tidy bars.
 
 ## Evidence on Hand
 

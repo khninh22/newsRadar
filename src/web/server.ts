@@ -1,20 +1,20 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { extname, join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { getCookie, setCookie } from 'hono/cookie';
 import { csrf } from 'hono/csrf';
 import { HTTPException } from 'hono/http-exception';
-import { secureHeaders } from 'hono/secure-headers';
+import { NONCE, secureHeaders } from 'hono/secure-headers';
 import type { Config } from '../config.ts';
 import type { Db } from '../db.ts';
 import type { Source } from '../types.ts';
 import { ensureVisitor, findVisitor, isToken, NOBODY, newToken } from '../visitors.ts';
-import { filterQuery, getDetail, getDigest, getMenu, getStatus, getWaysOut, listStories, markRead, parseFilter, setSaved } from './queries.ts';
-import { HOME, messagePage, type Shell, statusPage, storiesPage, THEMES } from './views.ts';
+import { type Filter, filterQuery, HOME, NO_FILTER, OVERVIEW, parseFilter, THEMES } from './filter.ts';
+import { type PageData, shell } from './page.ts';
+import { getDetail, getDigest, getMenu, getOverview, getStatus, getWaysOut, listStories, markRead, setSaved } from './queries.ts';
 
 export interface WebDeps {
   db: Db;
@@ -26,7 +26,9 @@ export interface WebDeps {
   log?: (message: string) => void;
 }
 
-type Env = { Variables: { visitor: number; token: string } };
+type Env = { Variables: { visitor: number; token: string; secureHeadersNonce?: string } };
+/** The part of a page that differs from one kind to the next. */
+type Own = PageData extends infer Page ? (Page extends PageData ? Omit<Page, 'version' | 'now' | 'filter' | 'counts' | 'menu' | 'theme' | 'summaries'> : never) : never;
 
 interface Asset {
   type: string;
@@ -39,24 +41,19 @@ const VISITOR = 'visitor';
 const YEAR_SECONDS = 365 * 24 * 60 * 60;
 /** The forms here hold a few short fields and the path to go back to. */
 const MAX_FORM_BYTES = 8 * 1024;
-const FONT_WEIGHTS = [400, 500, 600, 700];
+/** The browser app, made by `npm run build` from the folder `web`. */
+const BUILT = join(import.meta.dirname, '..', '..', 'dist', 'web');
+const TYPES: Record<string, string> = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.woff': 'font/woff' };
 const ICON =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#171c1a"/><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M8 24a16 16 0 0 1 16-16M14.500 24A9.500 9.500 0 0 1 24 14.500"/></g><circle cx="23" cy="23" r="2.800" fill="#66d3b2"/></svg>';
 
 /** Only the files collected here can be served, so no request path ever reaches the disk. */
 function loadAssets(): { files: Map<string, Asset>; version: string } {
-  const files = new Map<string, Asset>();
-  const fonts = dirname(createRequire(import.meta.url).resolve('@fontsource/be-vietnam-pro/400.css'));
-  const faces = FONT_WEIGHTS.map((weight) => readFileSync(join(fonts, `${weight}.css`), 'utf8'))
-    .join('\n')
-    .replace(/url\(\.\/files\/([\w-]+\.woff2)\) format\('woff2'\)[^;]*;/g, (_match, name: string) => {
-      files.set(`fonts/${name}`, { type: 'font/woff2', body: new Uint8Array(readFileSync(join(fonts, 'files', name))) });
-      return `url(/assets/fonts/${name}) format('woff2');`;
-    });
-  const text = (type: string, body: string): Asset => ({ type, body: new TextEncoder().encode(body) });
-  files.set('style.css', text('text/css; charset=utf-8', faces + readFileSync(join(import.meta.dirname, 'style.css'), 'utf8')));
-  files.set('app.js', text('text/javascript; charset=utf-8', readFileSync(join(import.meta.dirname, 'app.js'), 'utf8')));
-  files.set('icon.svg', text('image/svg+xml', ICON));
+  const files = new Map<string, Asset>([['icon.svg', { type: 'image/svg+xml', body: new TextEncoder().encode(ICON) }]]);
+  for (const name of existsSync(BUILT) ? readdirSync(BUILT) : []) {
+    const type = TYPES[extname(name)];
+    if (type) files.set(name, { type, body: new Uint8Array(readFileSync(join(BUILT, name))) });
+  }
   const hash = createHash('sha256');
   for (const asset of files.values()) hash.update(asset.body);
   return { files, version: hash.digest('hex').slice(0, 10) };
@@ -73,19 +70,23 @@ function localPath(back: unknown): string {
 export function createApp({ db, sources, config, now, log, open = false }: WebDeps): Hono<Env> {
   const { files, version } = loadAssets();
   const app = new Hono<Env>();
-  const plainFilter = parseFilter(new URLSearchParams());
-  const shell = (c: Context<Env>, over: Partial<Shell> & Pick<Shell, 'title' | 'page'>): Shell => {
-    const { pathname, search } = new URL(c.req.url);
-    return {
+  if (!files.has('app.js')) log?.('Web: chưa có giao diện, hãy chạy "npm run build"');
+  /** Data alone for the app that is already open, a whole page for a new visit. */
+  const send = (c: Context<Env>, own: Own, filter: Filter = NO_FILTER, status: 200 | 404 = 200) => {
+    const data = {
       version,
-      filter: plainFilter,
-      counts: over.counts ?? listStories(db, plainFilter, now(), c.var.visitor).counts,
-      menu: getMenu(db, over.filter ?? plainFilter, now(), c.var.visitor),
+      now: now(),
+      filter,
+      counts: 'list' in own ? own.list.counts : listStories(db, filter, now(), c.var.visitor).counts,
+      menu: getMenu(db, filter, now(), c.var.visitor),
       theme: THEMES.find((name) => name === getCookie(c, 'theme')) ?? 'auto',
       summaries: getCookie(c, 'summary') === '1',
-      here: c.req.method === 'GET' ? pathname + search : HOME,
-      ...over,
-    };
+      ...own,
+    } as PageData;
+    if (c.req.header('accept') !== 'application/json') return c.html(shell(data, c.get('secureHeadersNonce') ?? ''), status);
+    // The same address also gives the page itself; going back must never show this text instead.
+    c.header('cache-control', 'no-store');
+    return c.json(data, status);
   };
 
   // A web page elsewhere could point its own domain at this machine; such requests carry that domain here.
@@ -97,7 +98,8 @@ export function createApp({ db, sources, config, now, log, open = false }: WebDe
     secureHeaders({
       contentSecurityPolicy: {
         defaultSrc: ["'none'"],
-        styleSrc: ["'self'"],
+        // The motion library adds a style element while something leaves the page.
+        styleSrc: ["'self'", NONCE],
         scriptSrc: ["'self'"],
         fontSrc: ["'self'"],
         imgSrc: ["'self'"],
@@ -123,7 +125,8 @@ export function createApp({ db, sources, config, now, log, open = false }: WebDe
   app.use(csrf({ origin: (origin, c) => URL.canParse(origin) && new URL(origin).host === new URL(c.req.url).host }));
   app.use(async (c, next) => {
     await next();
-    c.header('cache-control', 'private, no-cache');
+    if (!c.res.headers.has('cache-control')) c.header('cache-control', 'private, no-cache');
+    c.header('vary', 'accept');
     c.header('x-robots-tag', 'noindex');
   });
 
@@ -139,7 +142,8 @@ export function createApp({ db, sources, config, now, log, open = false }: WebDe
   app.on('GET', ['/', HOME], (c) => {
     const filter = parseFilter(new URL(c.req.url).searchParams);
     const list = listStories(db, filter, now(), c.var.visitor);
-    return c.html(storiesPage(shell(c, { title: 'Tin mới', page: 'list', filter, counts: list.counts }), list, null, getDigest(db, now(), c.var.visitor), now(), list.total === 0 ? getWaysOut(db, filter, now(), c.var.visitor) : []));
+    const waysOut = list.total === 0 ? getWaysOut(db, filter, now(), c.var.visitor) : [];
+    return send(c, { title: 'Tin mới', page: 'list', list, digest: getDigest(db, now(), c.var.visitor), waysOut }, filter);
   });
 
   app.get(STORY, (c) => {
@@ -149,9 +153,10 @@ export function createApp({ db, sources, config, now, log, open = false }: WebDe
     if (getCookie(c, VISITOR) === c.var.token) c.set('visitor', ensureVisitor(db, c.var.token, now()));
     if (c.var.visitor !== NOBODY) markRead(db, c.var.visitor, id, now());
     const story = getDetail(db, id, c.var.visitor);
+    if (!story) return c.notFound();
     const filter = parseFilter(new URL(c.req.url).searchParams);
     const list = listStories(db, filter, now(), c.var.visitor);
-    return c.html(storiesPage(shell(c, { title: story?.title ?? '', page: 'detail', filter, counts: list.counts }), list, story, getDigest(db, now(), c.var.visitor), now()));
+    return send(c, { title: story.title, page: 'detail', list, digest: getDigest(db, now(), c.var.visitor), story }, filter);
   });
 
   app.post(`${STORY}/save`, async (c) => {
@@ -175,9 +180,12 @@ export function createApp({ db, sources, config, now, log, open = false }: WebDe
     return c.redirect(localPath(form.back), 303);
   });
 
-  app.get('/status', (c) => c.html(statusPage(shell(c, { title: 'Tình trạng', page: 'status' }), getStatus(db, sources, config, now()), now())));
+  app.get(OVERVIEW, (c) =>
+    send(c, { title: 'Tổng quan', page: 'overview', overview: getOverview(db, now()), digest: getDigest(db, now(), c.var.visitor), status: getStatus(db, sources, config, now()) }),
+  );
+  app.get('/status', (c) => send(c, { title: 'Tình trạng', page: 'status', status: getStatus(db, sources, config, now()) }));
 
-  app.notFound((c) => c.html(messagePage(shell(c, { title: 'Không có trang này', page: 'status' }), 'Không có trang này', 'Tin có thể đã bị xóa vì quá 90 ngày, hoặc địa chỉ bị sai.'), 404));
+  app.notFound((c) => send(c, { title: 'Không có trang này', page: 'missing' }, NO_FILTER, 404));
   app.onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
     log?.(`Web: LỖI ${error.message}`);

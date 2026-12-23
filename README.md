@@ -19,7 +19,9 @@ Xem trang Limits trong tài khoản Groq và sửa hạn mức trong `config.yam
 
 ## Sử dụng
 
-- **Mở web:** <https://tinradar.pages.dev>. Không cần đăng nhập, ai có link cũng xem được. Nhắn `/web` cho bot nếu quên địa chỉ.
+- **Mở web:** <https://tinradar.pages.dev>. Không cần đăng nhập, ai có link cũng xem được. Trình duyệt phải bật JavaScript.
+- Trang **Tổng quan** (`/tong-quan`) cho xem số tin 24 giờ, biểu đồ 14 ngày, tin nổi bật và tình trạng nguồn.
+- `Ctrl K` mở bảng đi nhanh tới trang, mục, nguồn hoặc đổi màu nền. Nhắn `/web` cho bot nếu quên địa chỉ.
 - Tin đã lưu và đã đọc là riêng của từng trình duyệt, mất khi xóa cookie hoặc không mở web quá 90 ngày. Điện thoại và máy tính có danh sách riêng.
 - Các bộ lọc cộng dồn: mục, ngày, lọc nhanh và nguồn. Số bên cạnh là số tin sẽ hiện nếu bấm vào. Bấm lại để bỏ. Ô tìm kiếm luôn tìm trong mọi tin.
 - Dải lịch trên danh sách cho xem từng ngày: bấm một ngày để lọc, bấm lại để bỏ. Số nhỏ là số tin của ngày đó.
@@ -92,3 +94,5 @@ Sửa xong thì chạy `bash deploy/deploy.sh`.
 ## Phát triển
 
 `npm run check` chạy kiểm tra kiểu và toàn bộ test. Test không gọi mạng thật. Dữ liệu nằm ở `data/radar.db`.
+
+Giao diện web là ứng dụng React trong thư mục `web/`. `npm run build` dựng nó vào `dist/web`; `npm test` và `deploy/deploy.sh` tự chạy bước này. Chạy `npm start` mà chưa dựng thì web không có giao diện. Cách dựng một dashboard tương tự cho dự án khác: [docs/khuon-dashboard.md](docs/khuon-dashboard.md).

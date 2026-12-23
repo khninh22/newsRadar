@@ -3,6 +3,8 @@ import { loadConfig } from '../src/config.ts';
 import { type Db, openDb, prune } from '../src/db.ts';
 import { addArticle } from '../src/stories.ts';
 import { DAY, HOUR, type RawItem, type Source } from '../src/types.ts';
+import { weekSteps } from '../src/web/filter.ts';
+import type { PageData } from '../src/web/page.ts';
 import { createApp } from '../src/web/server.ts';
 import { item, NOW, source } from './helpers.ts';
 
@@ -43,8 +45,20 @@ async function get(path: string, host?: string, headers: Record<string, string> 
 }
 const post = (path: string, form: Record<string, string>, origin = 'http://localhost:4600') =>
   request(path, 'localhost:4600', { method: 'POST', body: new URLSearchParams(form), headers: { origin } });
+/** What the browser gets when it moves inside the app. */
+const data = async (path: string, headers: Record<string, string> = {}) => JSON.parse((await get(path, undefined, { accept: 'application/json', ...headers })).body) as PageData;
+const list = async (path: string) => {
+  const page = await data(path);
+  if (page.page !== 'list' && page.page !== 'detail') throw new Error(`no list on ${path}`);
+  return page;
+};
+const detail = async (path: string) => {
+  const page = await data(path);
+  if (page.page !== 'detail') throw new Error(`no story on ${path}`);
+  return page.story;
+};
 /** Story ids in the list, in page order. */
-const listed = async (path: string) => [...(await get(path)).body.matchAll(/data-story="(\d+)"/g)].map((match) => Number(match[1]));
+const listed = async (path: string) => (await list(path)).list.stories.map((story) => story.id);
 
 test('newest first by publication time, whatever order they arrived in', async () => {
   const old = add({ publishedAt: NOW - 3 * HOUR });
@@ -77,7 +91,7 @@ test('expired deals are hidden until asked for', async () => {
 
 test('narrow spaces from the model become ordinary ones, which the font can show', async () => {
   add({}, {}, { title_vi: 'Tặng 500\u202fUSD' });
-  expect((await get('/')).body).toContain('Tặng 500\u00a0USD');
+  expect((await list('/')).list.stories[0]?.title).toBe('Tặng 500\u00a0USD');
 });
 
 test('30 stories a page, and the next page continues', async () => {
@@ -123,32 +137,22 @@ test('bad parameters fall back instead of failing', async () => {
   expect((await get('/?page=99999999999999999999')).status).toBe(200);
 });
 
-test('nothing found offers a way back', async () => {
-  add();
-  const { body } = await get('/?q=khongcogihet');
-  expect(body).toContain('Không tìm thấy');
-  expect(body).toContain('Xóa bộ lọc');
-});
-
-test('detail shows the summary, original title, reason, every source and deal facts', async () => {
+test('detail has the summary, original title, reason, every source and deal facts', async () => {
+  const until = Date.UTC(2026, 11, 25);
   const id = add(
     { title: 'Original deal title', url: 'https://news.test/deal' },
     { category: 'deal' },
-    { category: 'deal', deal_type: 'tech', title_vi: 'Tiêu đề Việt', summary_vi: 'Phần tóm tắt.', reason_vi: 'Vì rẻ.', deal_code: 'SAVE20', deal_value: '20%', deal_region: 'Mỹ', deal_expires_at: Date.UTC(2026, 11, 25) },
+    { category: 'deal', deal_type: 'tech', title_vi: 'Tiêu đề Việt', summary_vi: 'Phần tóm tắt.', reason_vi: 'Vì rẻ.', deal_code: 'SAVE20', deal_value: '20%', deal_region: 'Mỹ', deal_expires_at: until },
   );
   addArticle(db, source({ id: 'b', name: 'Beta', category: 'deal' }), item({ url: 'https://news.test/deal' }), NOW, { silent: false });
-  const { status, body } = await get(`/s/${id}`);
-  expect(status).toBe(200);
-  for (const text of ['Tiêu đề Việt', 'Original deal title', 'Phần tóm tắt.', 'Vì rẻ.', 'SAVE20', '20%', 'Mỹ', '24/12/2026', 'Alpha', 'Beta', 'https://news.test/deal']) {
-    expect(body).toContain(text);
-  }
+  const story = await detail(`/s/${id}`);
+  expect(story).toMatchObject({ title: 'Tiêu đề Việt', originalTitle: 'Original deal title', summary: 'Phần tóm tắt.', reason: 'Vì rẻ.', dealCode: 'SAVE20', dealValue: '20%', dealRegion: 'Mỹ', expiresAt: until, link: 'https://news.test/deal' });
+  expect(story.articles.map((article) => article.source_name)).toEqual(['Alpha', 'Beta']);
 });
 
 test('a story without a translation shows its original text', async () => {
   const id = add({ title: 'Only English here', excerpt: 'English excerpt.' }, {}, { ai_status: 'pending', title_vi: null, summary_vi: null, reason_vi: null, importance: null });
-  const { body } = await get(`/s/${id}`);
-  expect(body).toContain('Only English here');
-  expect(body).toContain('English excerpt.');
+  expect(await detail(`/s/${id}`)).toMatchObject({ title: 'Only English here', summary: 'English excerpt.', translated: false, waiting: true });
 });
 
 test('related stories share a CVE or similar wording, at most 5, never hidden ones', async () => {
@@ -157,8 +161,7 @@ test('related stories share a CVE or similar wording, at most 5, never hidden on
   const similar = add({ title: 'Hospitals recover after Acme gateway outage' }, {}, { title_vi: 'Gần giống' });
   add({ title: 'Acme gateway hospitals gossip' }, {}, { category: 'irrelevant', title_vi: 'Bị ẩn' });
   add({ title: 'Unrelated football result' }, {}, { title_vi: 'Không dính' });
-  const related = (await get(`/s/${id}`)).body.split('Tin liên quan')[1] ?? '';
-  expect([...related.matchAll(/href="\/s\/(\d+)/g)].map((match) => Number(match[1]))).toEqual([sameCve, similar]);
+  expect((await detail(`/s/${id}`)).related.map((story) => story.id)).toEqual([sameCve, similar]);
 });
 
 test('unknown stories and paths are a 404 page', async () => {
@@ -185,26 +188,41 @@ test('only this machine is served, with a strict content policy', async () => {
 test('status lists every source with its state, and AI usage', async () => {
   db.prepare("INSERT INTO sources_state (source_id, last_success_at, failures, failing_since, last_error) VALUES ('a', ?, 0, NULL, NULL), ('b', NULL, 3, ?, 'HTTP 403')").run(NOW - HOUR, NOW - DAY);
   db.prepare("INSERT INTO ai_usage VALUES ('2026-12-20', 'groq', 12, 34567)").run();
-  const { body } = await get('/status');
-  for (const text of ['Alpha', 'Beta', 'HTTP 403', '1 giờ trước', '34.567']) expect(body).toContain(text);
+  const page = await data('/status');
+  if (page.page !== 'status') throw new Error('no status');
+  expect(page.status.sources).toMatchObject([{ name: 'Beta', failures: 3, error: 'HTTP 403' }, { name: 'Alpha', failures: 0, lastSuccessAt: NOW - HOUR }]);
+  expect(page.status.ai.find((ai) => ai.id === 'groq')).toMatchObject({ requests: 12, tokens: 34567 });
 });
 
 test('styles, script and fonts are served', async () => {
   const { body } = await get('/');
   const paths = [...body.matchAll(/(?:href|src)="(\/assets\/[^"]+)"/g)].map((match) => match[1] ?? '');
-  expect(paths.length).toBeGreaterThanOrEqual(2);
+  expect(paths.length).toBeGreaterThanOrEqual(3);
   for (const path of paths) expect((await get(path)).status, path).toBe(200);
   const css = (await get(paths.find((path) => path.includes('.css')) ?? '')).body;
-  const font = /url\((\/assets\/fonts\/[^)]+)\)/.exec(css)?.[1] ?? '';
+  const font = /url\(["']?(\/assets\/[^)"']+\.woff2)/.exec(css)?.[1] ?? '';
   expect((await get(font)).headers.get('content-type')).toBe('font/woff2');
 });
 
 test('the list opens without a story; a story page keeps the list beside it', async () => {
   const id = add();
-  expect((await get('/')).body).not.toContain('class="detail"');
-  const { body } = await get(`/s/${id}`);
-  expect(body).toContain('class="detail"');
-  expect(body).toContain(`data-story="${id}"`);
+  expect((await data('/')).page).toBe('list');
+  expect((await data(`/s/${id}`)).page).toBe('detail');
+  expect(await listed(`/s/${id}`)).toEqual([id]);
+});
+
+test('the first page load carries its data, so nothing is fetched twice', async () => {
+  const id = add();
+  const { body, headers } = await get(`/s/${id}`);
+  const json = /<script id="page" type="application\/json">([^<]*)<\/script>/.exec(body)?.[1] ?? '';
+  expect(JSON.parse(json)).toMatchObject({ page: 'detail', story: { id } });
+  expect(headers.get('content-type')).toMatch(/^text\/html/);
+});
+
+test('page data is never kept by the browser in place of the page itself', async () => {
+  const { headers } = await get('/', undefined, { accept: 'application/json' });
+  expect(headers.get('cache-control')).toBe('no-store');
+  expect(headers.get('vary')).toMatch(/accept/i);
 });
 
 test('quick views pick out what matters', async () => {
@@ -227,10 +245,7 @@ test('quick views pick out what matters', async () => {
 
 test('a quick view with nothing in it is left out of the menu, except saved stories', async () => {
   add({}, {}, { importance: 5 });
-  const { body } = await get('/');
-  expect(body).toContain('view=important');
-  expect(body).toContain('view=saved');
-  expect(body).not.toContain('view=code');
+  expect((await data('/')).menu.views.map(({ view }) => view)).toEqual(['important', 'saved']);
 });
 
 test('sorting by importance, then newest; stories not rated yet come last', async () => {
@@ -246,9 +261,7 @@ test('sources in the menu are grouped with their number of visible stories', asy
   add();
   add({}, {}, { category: 'irrelevant' });
   add({}, { id: 'b', name: 'Beta & Co', category: 'ai' }, { category: 'ai' });
-  const { body } = await get('/');
-  expect(body).toMatch(/source=Alpha"[^>]*>Alpha <span class="count">2</);
-  expect(body).toMatch(/source=Beta\+%26\+Co"[^>]*>Beta &amp; Co <span class="count">1</);
+  expect((await data('/')).menu.sources).toEqual([{ name: 'Alpha', count: 2 }, { name: 'Beta & Co', count: 1 }]);
 });
 
 test('a story can be saved and unsaved, and comes back to the same place', async () => {
@@ -282,25 +295,22 @@ test('an opened story is marked as read, without losing its saved mark', async (
   const other = add();
   await post(`/s/${id}/save`, { on: '1' });
   await get(`/s/${id}`);
-  const { body } = await get('/');
-  expect(body).toContain(`class="item read" data-story="${id}"`);
-  expect(body).toContain(`class="item" data-story="${other}"`);
+  const read = Object.fromEntries((await list('/')).list.stories.map((story) => [story.id, story.read]));
+  expect(read).toEqual({ [id]: true, [other]: false });
   expect(await listed('/?view=saved')).toEqual([id]);
 });
 
 test('theme and summaries are remembered in cookies', async () => {
   add();
-  expect((await get('/')).body).not.toContain('class="summary"');
+  expect((await data('/')).summaries).toBe(false);
   const theme = await post('/prefs', { theme: 'dark', back: '/?cat=ai' });
   expect([theme.status, theme.headers.get('location')]).toEqual([303, '/?cat=ai']);
   expect(theme.headers.get('set-cookie')).toMatch(/^theme=dark;.*HttpOnly.*SameSite=Lax/);
   const summary = await post('/prefs', { summary: '1' });
   expect(summary.headers.get('set-cookie')).toMatch(/^summary=1;/);
-  const { body } = await get('/', undefined, { cookie: 'theme=dark; summary=1' });
-  expect(body).toContain('data-theme="dark"');
-  expect(body).toContain('value="dark" aria-pressed="true"');
-  expect(body).toContain('value="light" aria-pressed="false"');
-  expect(body).toContain('class="summary"');
+  const cookie = 'theme=dark; summary=1';
+  expect((await get('/', undefined, { cookie })).body).toContain('data-theme="dark"');
+  expect(await data('/', { cookie })).toMatchObject({ theme: 'dark', summaries: true });
   expect((await get('/', undefined, { cookie: 'theme="><script>' })).body).toContain('data-theme="auto"');
 });
 
@@ -308,15 +318,8 @@ test.each(['//evil.example', 'https://evil.example', '/\\evil.example', '/\t/evi
   expect((await post('/prefs', { theme: 'dark', back })).headers.get('location')).toBe('/tin');
 });
 
-test('previous and next follow the order of the list', async () => {
-  const [first, middle, last] = [add({ publishedAt: NOW - 1 }), add({ publishedAt: NOW - 2 }), add({ publishedAt: NOW - 3 })];
-  const { body } = await get(`/s/${middle}?sort=top`);
-  expect(body).toContain(`href="/s/${first}?sort=top" rel="prev"`);
-  expect(body).toContain(`href="/s/${last}?sort=top" rel="next"`);
-});
-
 /** The number of stories on each day of the calendar strip. */
-const strip = async (path: string) => [...(await get(path)).body.matchAll(/data-day="([\d-]+)"[^]*?<small>([\d.]+)</g)].map((match) => `${match[1]} ${match[2]}`);
+const strip = async (path: string) => (await list(path)).list.days.map(({ day, count }) => `${day} ${count}`);
 
 test('the calendar strip counts the last 7 days in Vietnam and opens one of them', async () => {
   // NOW is 16:00 on 20 December in Vietnam, where that day began at 17:00 UTC on the 19th.
@@ -338,18 +341,9 @@ test('an older day moves the strip there; a wrong day is ignored', async () => {
   for (const day of ['2026-13-45', 'x', '20261220']) expect(await listed(`/?day=${day}`), day).toEqual([id]);
 });
 
-test('newest first is split by day in Vietnam; other orders are not', async () => {
-  add({ publishedAt: NOW });
-  add({ publishedAt: NOW - 1000 });
-  add({ publishedAt: NOW - DAY });
-  const days = async (path: string) => [...(await get(path)).body.matchAll(/<h2 class="day/g)].length;
-  expect([await days('/'), await days('/?sort=top')]).toEqual([2, 0]);
-  expect((await get('/')).body).toContain('Hôm nay');
-});
-
 const digest = async () => {
-  const part = (await get('/')).body.split('class="digest"')[1]?.split('</aside>')[0] ?? '';
-  return [...part.matchAll(/href="\/s\/(\d+)/g)].map((match) => Number(match[1]));
+  const { top, ending } = (await list('/')).digest;
+  return [...top, ...ending].map((story) => story.id);
 };
 
 test('the digest has the most important stories of 24 hours, then deals about to end', async () => {
@@ -366,75 +360,47 @@ test('the digest has the most important stories of 24 hours, then deals about to
 
 test('a story can be saved from the list and the reader stays there', async () => {
   const id = add();
-  expect((await get('/?cat=security')).body).toContain(`action="/s/${id}/save"`);
   const saved = await post(`/s/${id}/save`, { on: '1', back: '/?cat=security&page=2' });
   expect(saved.headers.get('location')).toBe('/?cat=security&page=2');
   expect((await post(`/s/${id}/save`, { on: '1', back: '//evil.example' })).headers.get('location')).toBe('/tin');
-  expect((await get('/')).body).toContain('class="item"');
+  expect((await list('/')).list.stories[0]?.saved).toBe(true);
 });
 
-test('CVE numbers of a story lead to everything about them', async () => {
+test('CVE numbers of a story come from the model and from the titles', async () => {
   const id = add({ title: 'Flaw CVE-2026-1111' }, {}, { cves: '["CVE-2026-2222"]' });
-  const { body } = await get(`/s/${id}`);
-  for (const cve of ['CVE-2026-1111', 'CVE-2026-2222']) expect(body).toContain(`href="/tin?q=${cve}"`);
+  expect((await detail(`/s/${id}`)).cves.sort()).toEqual(['CVE-2026-1111', 'CVE-2026-2222']);
 });
 
-/** Link targets and numbers of the side menu. */
-const menuLinks = async (path: string) =>
-  [...((await get(path)).body.split('id="menu"')[1] ?? '').matchAll(/href="(\/tin\?[^"]*)"[^>]*>(?:(?!<\/a>)[^])*?class="count">([\d.]+)</g)].map((match) => `${match[1]?.replaceAll('&amp;', '&')} ${match[2]}`);
+/** Quick views and sources with what each would show. */
+const menuCounts = async (path: string) => {
+  const { menu } = await data(path);
+  return Object.fromEntries([...menu.views.map(({ view, count }) => [view, count]), ...menu.sources.map(({ name, count }) => [name, count])]);
+};
 
 test('quick views and sources add to the filter and count what they would show', async () => {
   add({}, {}, { importance: 5, category: 'ai' });
   add({}, { id: 'b', name: 'Beta' }, { importance: 5 });
   add({}, { id: 'b', name: 'Beta' }, { importance: 2, category: 'ai' });
-  const links = await menuLinks('/?cat=ai');
-  expect(links).toContain('/tin?cat=ai&view=important 1');
-  expect(links).toContain('/tin?cat=ai&source=Alpha 1');
-  expect(links).toContain('/tin?cat=ai&source=Beta 1');
-  // Chosen once more, a view or source is taken off again; the other sources stay on offer.
-  const chosen = await menuLinks('/?cat=ai&view=important&source=Alpha');
-  expect(chosen).toContain('/tin?cat=ai&source=Alpha 1');
-  expect(chosen).toContain('/tin?cat=ai&view=important 1');
+  expect(await menuCounts('/?cat=ai')).toMatchObject({ important: 1, Alpha: 1, Beta: 1 });
+  expect(await menuCounts('/?cat=ai&view=important&source=Alpha')).toMatchObject({ important: 1, Alpha: 1 });
 });
 
 test('a view stays in the menu with 0 when the other conditions leave nothing in it', async () => {
   add({}, {}, { importance: 5 });
   add({}, {}, { importance: 2, category: 'ai' });
-  expect(await menuLinks('/?cat=ai')).toContain('/tin?cat=ai&view=important 0');
-});
-
-test('search looks in everything, whatever is chosen', async () => {
-  add();
-  const form = (await get('/?cat=ai&day=2026-12-20&view=important')).body.match(/<form class="search"[^]*?<\/form>/)?.[0] ?? '';
-  expect(form).not.toContain('type="hidden"');
-});
-
-test('a highlight opened from a filtered list keeps the filter', async () => {
-  const id = add({ publishedAt: NOW - 1 }, {}, { importance: 5 });
-  expect((await get('/?cat=ai')).body).toContain(`href="/s/${id}?cat=ai"`);
+  expect(await menuCounts('/?cat=ai')).toMatchObject({ important: 0 });
 });
 
 test('an empty list says which condition to drop and what that brings', async () => {
   add({ title: 'Zebra' }, {}, { category: 'ai' });
   add({}, {}, { category: 'deal', deal_type: 'tech' });
-  const { body } = await get('/?cat=deal&source=Alpha&q=Zebra');
-  expect(body).toMatch(/href="\/tin\?source=Alpha&amp;q=Zebra"[^>]*>Bỏ mục Ưu đãi: 1 tin</);
-  expect(body).not.toContain('Bỏ nguồn');
+  const page = await data('/?cat=deal&source=Alpha&q=Zebra');
+  expect(page.page === 'list' && page.waysOut).toEqual([{ drop: 'category', count: 1 }]);
 });
 
-test('the strip stops going back once stories are too old to exist', async () => {
-  expect((await get('/')).body).toContain('Tuần trước');
-  expect((await get('/?day=2026-08-01')).body).not.toContain('Tuần trước');
-});
-
-test('the list lives at /tin and no page links to the bare front address', async () => {
+test('the list lives at /tin', async () => {
   const id = add({}, {}, { category: 'ai' });
   expect(await listed('/tin?cat=ai')).toEqual([id]);
-  for (const path of ['/tin', '/tin?cat=ai&q=khongco', `/s/${id}?cat=ai`, '/status']) {
-    const { body } = await get(path);
-    expect(body, path).not.toMatch(/(href|action|value)="\/(\?[^"]*)?"/);
-    expect(body, path).toMatch(/href="\/tin/);
-  }
 });
 
 test('a form far larger than any real one is refused', async () => {
@@ -444,11 +410,28 @@ test('a form far larger than any real one is refused', async () => {
   expect(await listed('/?view=saved')).toEqual([]);
 });
 
-test('the actions of a story sit together right under its summary', async () => {
-  const { body } = await get(`/s/${add()}`);
-  const bar = /<div class="detail-bar">([\s\S]*?)<\/div>/.exec(body)?.[1] ?? '';
-  expect(bar).toContain('Đóng');
-  expect(bar).not.toMatch(/class="save"|copy/);
-  const actions = /<p class="body">[^<]*<\/p>\s*<div class="actions">([\s\S]*?)<\/div>/.exec(body)?.[1] ?? '';
-  expect(actions).toMatch(/Đọc bài gốc[\s\S]*class="save"[\s\S]*Chép link/);
+test('the overview counts a day against the one before, and two weeks day by day', async () => {
+  add({ publishedAt: NOW - HOUR }, {}, { importance: 5 });
+  add({ publishedAt: NOW - 2 * HOUR }, {}, { importance: 2 });
+  add({ publishedAt: NOW - 25 * HOUR }, {}, { importance: 4 });
+  add({ publishedAt: NOW - HOUR }, {}, { category: 'irrelevant' });
+  add({ publishedAt: NOW - 3 * DAY }, { id: 'cisa_kev', name: 'CISA KEV' }, { importance: 3 });
+  add({ publishedAt: NOW - 20 * DAY }, { category: 'deal' }, { category: 'deal', deal_type: 'tech', importance: 3, deal_expires_at: NOW + DAY });
+  const page = await data('/tong-quan');
+  if (page.page !== 'overview') throw new Error('no overview');
+  const { fresh, important, exploited, deals, days, categories } = page.overview;
+  expect(fresh).toEqual({ now: 2, before: 1 });
+  expect(important).toEqual({ now: 1, before: 1 });
+  expect(exploited).toEqual({ now: 1, before: 0 });
+  expect(deals).toEqual({ live: 1, ending: 1 });
+  expect(days).toHaveLength(14);
+  expect(days.at(-1)).toEqual({ day: '2026-12-20', total: 2, important: 1 });
+  expect(days.at(-2)).toEqual({ day: '2026-12-19', total: 1, important: 1 });
+  expect(categories).toEqual({ security: 4, ai: 0, tech: 0, deal: 0 });
+});
+
+test('the week steps back until stories are too old to exist, and forward to today', () => {
+  expect(weekSteps('2026-12-14', '2026-12-20', '2026-12-20')).toEqual({ before: '2026-12-13', after: null });
+  expect(weekSteps('2026-12-07', '2026-12-13', '2026-12-20')).toEqual({ before: '2026-12-06', after: '' });
+  expect(weekSteps('2026-07-26', '2026-08-01', '2026-12-20')).toEqual({ before: null, after: '2026-08-08' });
 });

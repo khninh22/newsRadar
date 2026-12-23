@@ -5,7 +5,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 host="${1:-radar-oracle}"
 
-tar -czf - src config.yaml sources.yaml package.json package-lock.json deploy |
+# The browser app is built here; the server only gets the finished files.
+npm run build
+
+tar -czf - src dist config.yaml sources.yaml package.json package-lock.json deploy |
   ssh "$host" 'set -e; sudo rm -rf /tmp/radar-new; mkdir /tmp/radar-new; tar -xzf - -C /tmp/radar-new'
 ssh "$host" 'bash -s' <<'REMOTE'
 set -euo pipefail
@@ -20,7 +23,7 @@ node -e "new (require('better-sqlite3'))(':memory:').exec('CREATE VIRTUAL TABLE 
 sudo chown -R root:radar /tmp/radar-new
 sudo chmod -R u=rwX,g=rX,o= /tmp/radar-new
 sudo systemctl stop news-radar 2>/dev/null || true
-for part in src config.yaml sources.yaml package.json package-lock.json deploy node_modules; do
+for part in src dist config.yaml sources.yaml package.json package-lock.json deploy node_modules; do
   sudo rm -rf "${app:?}/$part"
   sudo mv "/tmp/radar-new/$part" "$app/$part"
 done
