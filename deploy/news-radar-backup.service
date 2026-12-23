@@ -1,0 +1,19 @@
+[Unit]
+Description=Send the News Radar backup to Google Drive
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=radar
+WorkingDirectory=/opt/news-radar
+ExecStart=/bin/bash deploy/backup.sh
+UMask=0077
+TimeoutStartSec=900
+ProtectSystem=strict
+# rclone renews its Google sign-in in this folder.
+ReadWritePaths=/opt/news-radar/drive
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+CapabilityBoundingSet=

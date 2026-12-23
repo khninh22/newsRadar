@@ -1,0 +1,10 @@
+{
+  "name": "tinradar",
+  "production_branch": "main",
+  "deployment_configs": {
+    "production": {
+      "compatibility_date": "2026-12-01",
+      "services": { "TIN": { "service": "tin", "environment": "production" } }
+    }
+  }
+}

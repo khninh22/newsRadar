@@ -1,0 +1,41 @@
+# Điểm tối thiểu để báo Telegram. Nhiều tin quá thì tăng, ít quá thì giảm.
+# Điểm = mức quan trọng (1-5) x 2 + độ tin cậy nguồn (1-3) + số nguồn khác (tối đa 3)
+thresholds:
+  security: 11
+  ai: 11
+  tech: 12
+  deal: 9
+
+# Tin cũ hơn số ngày này sẽ bị xóa khỏi cơ sở dữ liệu
+retention_days: 90
+
+# Địa chỉ web trên máy này: http://localhost:<port>
+web:
+  port: 4600
+
+batching:
+  max_items: 10
+  # Số phút chờ tối đa trước khi gửi AI dù chưa đủ lô
+  max_wait_minutes:
+    security: 5
+    deal: 5
+    ai: 20
+    tech: 20
+
+# Thử lần lượt từ trên xuống. Hạn mức lấy từ trang Limits trong tài khoản của bạn:
+# các con số dưới đây xem ngày 22/12/2026. Groq cho 100 lượt/ngày, Gemini Flash Lite cho 500, ở đây để 400 vì các khóa khác cùng dự án dùng chung.
+ai:
+  providers:
+    - id: groq
+      base_url: https://api.groq.com/openai/v1
+      model: openai/gpt-oss-120b
+      reasoning_effort: low
+      api_key_env: GROQ_API_KEY
+      max_requests_per_day: 100
+      max_tokens_per_day: 200000
+    - id: gemini
+      base_url: https://generativelanguage.googleapis.com/v1beta/openai
+      model: gemini-flash-lite-latest
+      api_key_env: GEMINI_API_KEY
+      max_requests_per_day: 400
+      max_tokens_per_day: 800000

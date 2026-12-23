@@ -1,0 +1,53 @@
+# Danh sách nguồn tin. Thêm nguồn RSS mới chỉ cần chép một khối và sửa.
+# trust: 1 cộng đồng, 2 báo/blog uy tín hoặc tin đã qua bình chọn, 3 nguồn chính thức
+# block: bỏ bài có tiêu đề chứa một trong các cụm này (không phân biệt hoa thường)
+# only: chỉ nhận bài có tiêu đề chứa một trong các từ này (khớp nguyên từ)
+# Chỉ nhận nguồn đông người dùng: tên miền trong khoảng 30.000 hạng đầu của tranco-list.eu,
+# hoặc kênh Telegram từ 50.000 người theo dõi (đo ngày 2026-12-20).
+
+# --- Lỗ hổng ---
+- { id: cisa_kev, name: CISA KEV, type: cisa_kev, category: security, interval_minutes: 10, trust: 3, url: "https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json" }
+- { id: github_advisories, name: GitHub Advisories, type: github_advisories, category: security, interval_minutes: 10, trust: 3, url: "https://api.github.com/advisories?type=reviewed&severity=critical&per_page=50" }
+- { id: bleepingcomputer, name: BleepingComputer, type: rss, category: security, interval_minutes: 10, trust: 2, url: "https://www.bleepingcomputer.com/feed/" }
+- { id: thehackernews, name: The Hacker News, type: rss, category: security, interval_minutes: 10, trust: 2, url: "https://feeds.feedburner.com/TheHackersNews" }
+- { id: krebs, name: Krebs on Security, type: rss, category: security, interval_minutes: 10, trust: 2, url: "https://krebsonsecurity.com/feed/" }
+- { id: sans_isc, name: SANS ISC, type: rss, category: security, interval_minutes: 10, trust: 2, url: "https://isc.sans.edu/rssfeed_full.xml", block: [Stormcast] }
+- { id: securityweek, name: SecurityWeek, type: rss, category: security, interval_minutes: 10, trust: 2, url: "https://www.securityweek.com/feed/" }
+- { id: aikido, name: Aikido, type: rss, category: security, interval_minutes: 10, trust: 2, url: "https://www.aikido.dev/blog/rss.xml" }
+- { id: darkreading, name: Dark Reading, type: rss, category: security, interval_minutes: 10, trust: 2, url: "https://www.darkreading.com/rss.xml" }
+- { id: theregister_security, name: The Register, type: rss, category: security, interval_minutes: 10, trust: 2, url: "https://www.theregister.com/security/headlines.atom" }
+
+# --- AI ---
+- { id: openai, name: OpenAI, type: rss, category: ai, interval_minutes: 15, trust: 3, url: "https://openai.com/news/rss.xml" }
+- { id: deepmind, name: Google DeepMind, type: rss, category: ai, interval_minutes: 15, trust: 3, url: "https://deepmind.google/blog/rss.xml" }
+- { id: huggingface, name: Hugging Face, type: rss, category: ai, interval_minutes: 15, trust: 3, url: "https://huggingface.co/blog/feed.xml" }
+- { id: hf_papers, name: HF Daily Papers, type: hf_papers, category: ai, interval_minutes: 15, trust: 2, url: "https://huggingface.co/api/daily_papers?limit=50" }
+- { id: simonwillison, name: Simon Willison, type: rss, category: ai, interval_minutes: 15, trust: 2, url: "https://simonwillison.net/atom/everything/" }
+- { id: thedecoder, name: The Decoder, type: rss, category: ai, interval_minutes: 15, trust: 2, url: "https://the-decoder.com/feed/" }
+- { id: theverge_ai, name: The Verge, type: rss, category: ai, interval_minutes: 15, trust: 2, url: "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml" }
+- { id: mit_tr_ai, name: MIT Technology Review, type: rss, category: ai, interval_minutes: 15, trust: 2, url: "https://www.technologyreview.com/topic/artificial-intelligence/feed" }
+
+# --- Công nghệ ---
+- { id: hackernews, name: Hacker News, type: rss, category: tech, interval_minutes: 15, trust: 2, url: "https://hnrss.org/frontpage" }
+- { id: techcrunch, name: TechCrunch, type: rss, category: tech, interval_minutes: 15, trust: 2, url: "https://techcrunch.com/feed/" }
+- { id: github_changelog, name: GitHub Changelog, type: rss, category: tech, interval_minutes: 15, trust: 3, url: "https://github.blog/changelog/feed/" }
+- { id: infoq, name: InfoQ, type: rss, category: tech, interval_minutes: 15, trust: 2, url: "https://feed.infoq.com/" }
+- { id: cloudflare, name: Cloudflare, type: rss, category: tech, interval_minutes: 15, trust: 2, url: "https://blog.cloudflare.com/rss/" }
+- { id: arstechnica_it, name: Ars Technica, type: rss, category: tech, interval_minutes: 15, trust: 2, url: "https://feeds.arstechnica.com/arstechnica/technology-lab" }
+- { id: zaihuapd, name: 在花频道 (Telegram), type: telegram_public, category: tech, interval_minutes: 15, trust: 1, url: "https://t.me/s/zaihuapd" }
+
+# --- Ưu đãi ---
+- { id: ozbargain_ai, name: OzBargain, type: rss, category: deal, interval_minutes: 10, trust: 2, url: "https://www.ozbargain.com.au/tag/ai/feed" }
+- { id: ozbargain_cloud, name: OzBargain, type: rss, category: deal, interval_minutes: 10, trust: 2, url: "https://www.ozbargain.com.au/tag/cloud/feed" }
+- { id: ozbargain_hosting, name: OzBargain, type: rss, category: deal, interval_minutes: 10, trust: 2, url: "https://www.ozbargain.com.au/tag/cloud-hosting/feed" }
+- { id: ozbargain_software, name: OzBargain, type: rss, category: deal, interval_minutes: 10, trust: 2, url: "https://www.ozbargain.com.au/tag/software/feed" }
+- { id: v2ex_deals, name: V2EX Deals, type: rss, category: deal, interval_minutes: 10, trust: 1, url: "https://www.v2ex.com/feed/deals.xml" }
+- { id: hotukdeals_software, name: HotUKDeals, type: rss, category: deal, interval_minutes: 10, trust: 1, url: "https://www.hotukdeals.com/rss/tag/software" }
+- { id: openrouter_free, name: OpenRouter, type: openrouter_free, category: deal, interval_minutes: 10, trust: 3, url: "https://openrouter.ai/api/v1/models" }
+- { id: vercel, name: Vercel, type: rss, category: deal, interval_minutes: 10, trust: 3, url: "https://vercel.com/atom", only: [free, credit, credits, "% off", discount, "price reduction", "price cut", "lower prices", promo, promotion, bundle, giveaway, "no cost", "$"] }
+- { id: cloudflare_changelog, name: Cloudflare Changelog, type: rss, category: deal, interval_minutes: 60, trust: 3, url: "https://developers.cloudflare.com/changelog/rss/developer-platform.xml", only: [free, credit, credits, "% off", discount, "price reduction", "price cut", "lower prices", promo, promotion, bundle, giveaway, "no cost", "$"] }
+- { id: aws_whatsnew, name: AWS, type: rss, category: deal, interval_minutes: 15, trust: 3, url: "https://aws.amazon.com/about-aws/whats-new/recent/feed/", only: [free, credit, credits, "% off", discount, "price reduction", "price cut", "lower prices", promo, promotion, bundle, giveaway, "no cost", "$"] }
+- { id: google_developers, name: Google Developers, type: rss, category: deal, interval_minutes: 15, trust: 3, url: "https://blog.google/technology/developers/rss/", only: [free, credit, credits, "% off", discount, "price reduction", "price cut", "lower prices", promo, promotion, bundle, giveaway, "no cost", "$"] }
+- { id: 9to5google_one, name: 9to5Google, type: rss, category: deal, interval_minutes: 15, trust: 2, url: "https://9to5google.com/guides/google-one/feed/" }
+- { id: slickdeals, name: Slickdeals, type: rss, category: deal, interval_minutes: 10, trust: 2, url: "https://feeds.feedburner.com/SlickdealsnetFP", only: [AI, ChatGPT, Claude, Gemini, Copilot, Perplexity, VPN, software, "Microsoft 365", hosting, domain, VPS, "cloud storage", license, Udemy, Coursera, Adobe, antivirus] }
+- { id: vps_xhq, name: VPS信号旗 (Telegram), type: telegram_public, category: deal, interval_minutes: 10, trust: 1, url: "https://t.me/s/vps_xhq" }

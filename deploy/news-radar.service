@@ -1,0 +1,33 @@
+[Unit]
+Description=News Radar
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=radar
+WorkingDirectory=/opt/news-radar
+ExecStart=/opt/node/bin/node src/main.ts
+Restart=always
+RestartSec=15
+# The current round of work is finished before the program stops.
+TimeoutStopSec=120
+UMask=0077
+MemoryMax=1G
+
+# It may write to its data folder and nowhere else.
+ProtectSystem=strict
+ReadWritePaths=/opt/news-radar/data
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

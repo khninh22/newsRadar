@@ -1,0 +1,57 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+One Vietnamese tech person first, then a small group of friends, possibly the public later. They work with AI tools and cloud services, prefer to read news in Vietnamese, and used to follow X every day by hand to find deals. They open the web on a phone and on a computer. They want to know quickly what is new, what is dangerous and what is worth claiming before it ends.
+
+## Product Purpose
+
+News Radar collects news from large, trusted sources around the clock, joins articles about the same event into one story, translates title and summary to Vietnamese, rates importance from 1 to 5, and shows everything on one web page. Telegram sends only the few urgent things; the web holds all of it. Success: the reader stops checking X and the source sites by hand.
+
+## Positioning
+
+Four kinds of tech news that are normally followed in separate places (vulnerabilities, AI, tech, deals for tech people) are merged per event, in Vietnamese, with a link to each original and with the reason for the rating.
+
+## Operating Context
+
+- Feeds are read every 10 to 15 minutes. New stories arrive all day.
+- Vulnerabilities carry a CVE and may be marked as exploited in the wild according to CISA.
+- Deals may carry a value, a code, an expiry day and a region.
+- Stories are removed after 90 days unless saved.
+
+## Capabilities and Constraints
+
+- Views: all, four categories, important, exploited, has a code, ending soon, alerted on Telegram, saved. Search, time range, sort, per source filter, show or hide summaries, show or hide expired deals.
+- Story page: original title, summary, reason, facts, every source, related stories, save, previous and next.
+- Anyone with the link can read; there is no sign-in. Saved and read marks belong to each browser.
+- HTML rendered on the server with Hono, plain CSS and one small script. Everything works without script. The content security policy allows only files of this site: no inline style, no inline script, no outside images or fonts.
+- Free to operate. No games and no physical goods.
+- Stories have no pictures.
+
+## Brand Commitments
+
+- The name is News Radar. The interface is in Vietnamese, in short everyday words.
+- The user liked how clean the freebie-radar project looks. The user rejected the earlier looks of this web as ugly, not full enough and not compact enough, and asked for tidy bars.
+
+## Evidence on Hand
+
+Real stories only, from the live database. No invented stories, numbers or testimonials.
+
+## Product Principles
+
+Working assumptions, not yet confirmed by the user.
+
+1. The newest and the most serious thing is visible without scrolling or clicking.
+2. A mark appears only when it changes what the reader does: exploited, important, ending, code.
+3. The original source is always one click away.
+4. Phone and computer get the same functions.
+
+## Accessibility & Inclusion
+
+Working target: WCAG 2.2 AA, full keyboard use on a computer, light and dark following the device unless the reader chooses.

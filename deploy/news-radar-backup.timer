@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly News Radar backup
+
+[Timer]
+# The radar makes its copy at 03:17 UTC.
+OnCalendar=*-*-* 03:40:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

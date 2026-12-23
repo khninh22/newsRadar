@@ -1,0 +1,24 @@
+[Unit]
+Description=Cloudflare tunnel for News Radar
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+DynamicUser=true
+# Holds TUNNEL_TOKEN. Only the Worker in cloudflare/ can reach the radar through this tunnel.
+EnvironmentFile=/opt/news-radar/tunnel.env
+ExecStart=/opt/cloudflared/cloudflared tunnel --no-autoupdate run
+Restart=always
+RestartSec=30
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target
