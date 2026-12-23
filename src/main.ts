@@ -14,7 +14,6 @@ import { mergeAllTwins } from './twins.ts';
 import { createHttp } from './http.ts';
 import { type Messenger, recordFeedback } from './notify.ts';
 import { createMessenger } from './telegram.ts';
-import { redditKey, withReddit } from './reddit.ts';
 import { startWeb } from './web/server.ts';
 
 const root = join(import.meta.dirname, '..');
@@ -99,7 +98,7 @@ async function main(): Promise<void> {
   const db = openRadarDb();
   const providers = createProviders(config, process.env);
   log(`Nguồn: ${sources.length}. AI: ${providers.map((provider) => provider.id).join(', ') || 'không có khóa, tin sẽ giữ nguyên tiếng gốc'}.`);
-  const deps: CycleDeps = { db, config, sources, providers, http: withReddit(createHttp(), redditKey(process.env), Date.now), messenger, now: Date.now, log, address: webUrl || null };
+  const deps: CycleDeps = { db, config, sources, providers, http: createHttp(), messenger, now: Date.now, log, address: webUrl || null };
 
   if (once) {
     await runCycle(deps);

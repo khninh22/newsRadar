@@ -1,7 +1,6 @@
 import type { Db } from './db.ts';
 import { metaDescription, parseItems } from './fetchers.ts';
 import type { Http } from './http.ts';
-import { onReddit } from './reddit.ts';
 import { addArticle } from './stories.ts';
 import { hasWord, normalizeUrl } from './text.ts';
 import { DAY, HOUR, MINUTE, type RawItem, type Source } from './types.ts';
@@ -46,8 +45,7 @@ export async function forEachLimit<T>(items: T[], limit: number, work: (item: T)
 }
 
 async function fillExcerpt(http: Http, item: RawItem): Promise<RawItem> {
-  // Reddit does not want its pages read by programs; its API already gave the text.
-  if (item.excerpt.length >= THIN_EXCERPT || onReddit(item.url)) return item;
+  if (item.excerpt.length >= THIN_EXCERPT) return item;
   try {
     const page = await http(item.url, { publicOnly: true, timeoutMs: 10_000, maxBytes: 1_000_000, truncate: true });
     const description = page.status === 200 ? metaDescription(page.body) : '';

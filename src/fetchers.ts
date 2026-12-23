@@ -1,6 +1,5 @@
 import Parser from 'rss-parser';
 import { z } from 'zod';
-import { onReddit } from './reddit.ts';
 import { stripHtml, truncate } from './text.ts';
 import type { RawItem, Source, SourceType } from './types.ts';
 
@@ -102,44 +101,6 @@ function parseTrending(body: string): RawItem[] {
   });
 }
 
-/** Posts with fewer votes than this are mostly questions and small talk. */
-const MIN_REDDIT_VOTES = 50;
-
-const redditSchema = z.object({
-  data: z.object({
-    children: z.array(
-      z.object({
-        data: z.object({
-          title: z.string(),
-          url: z.string().nullish(),
-          permalink: z.string(),
-          selftext: z.string().nullish(),
-          score: z.number(),
-          created_utc: z.number(),
-          is_self: z.boolean(),
-          over_18: z.boolean(),
-          stickied: z.boolean(),
-        }),
-      }),
-    ),
-  }),
-});
-
-function parseReddit(body: string): RawItem[] {
-  return redditSchema.parse(JSON.parse(body)).data.children.flatMap(({ data: post }) => {
-    if (post.score < MIN_REDDIT_VOTES || post.over_18 || post.stickied) return [];
-    const elsewhere = !post.is_self && post.url && URL.canParse(post.url) && !onReddit(post.url);
-    return [
-      {
-        title: post.title,
-        url: elsewhere && post.url ? post.url : `https://www.reddit.com${post.permalink}`,
-        excerpt: post.selftext ?? '',
-        publishedAt: post.created_utc * 1000,
-      },
-    ];
-  });
-}
-
 function parseTelegram(body: string): RawItem[] {
   const posts = body.split('tgme_widget_message_wrap').slice(1);
   if (posts.length === 0) throw new Error('Không thấy bài nào trong trang Telegram');
@@ -195,7 +156,6 @@ const PARSERS: Record<SourceType, (body: string) => RawItem[] | Promise<RawItem[
       })),
   github_trending: parseTrending,
   telegram_public: parseTelegram,
-  reddit: parseReddit,
 };
 
 /** Throws when the body is not what this source type should return, so a login page counts as a failure. */

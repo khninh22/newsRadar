@@ -5,7 +5,6 @@ import { loadConfig } from '../src/config.ts';
 import { type Db, openDb, prune } from '../src/db.ts';
 import type { Http } from '../src/http.ts';
 import { newLink } from '../src/owner.ts';
-import { withReddit } from '../src/reddit.ts';
 import { addArticle } from '../src/stories.ts';
 import { readTuning } from '../src/tuning.ts';
 import { DAY, MINUTE } from '../src/types.ts';
@@ -178,19 +177,4 @@ test('the bot lists, adds and removes words, sends the briefing and a sign-in li
   const code = /https:\/\/web\.test\/cai-dat#ma=([\w-]+)/.exec(await say('/caidat'))?.[1] ?? '';
   expect((await post('/vao', { ma: code })).status).toBe(303);
   expect(await say('/caidat', 99)).toBe('');
-});
-
-test('a subreddit is added through the official API, and without a key the owner is told so', async () => {
-  const cookie = await signIn();
-  const form = { action: 'add', name: 'Self-hosted', url: 'https://www.reddit.com/r/selfhosted/', category: 'tech', trust: '1' };
-  const listing: Http = async (url) => (url.includes('access_token') ? ok('{"access_token":"t","expires_in":3600}') : ok('{"data":{"children":[]}}'));
-  const add = (key: { id: string; secret: string } | null) =>
-    createApp({ db, sources: [source()], config, now: () => now, http: withReddit(listing, key, () => now) }).request(`${ORIGIN}/cai-dat`, { method: 'POST', body: new URLSearchParams(form), headers: { origin: ORIGIN, cookie } });
-  const refused = await add(null);
-  expect(refused.status).toBe(422);
-  expect(await refused.text()).toContain('Chưa có khóa Reddit');
-  expect((await add({ id: 'i', secret: 's' })).status).toBeLessThan(400);
-  expect(readTuning(db).added[0]).toMatchObject({ type: 'reddit', url: 'https://oauth.reddit.com/r/selfhosted/top?t=day&limit=50&raw_json=1' });
-  const page = await get('/cai-dat', cookie);
-  expect(page.page === 'settings' && page.settings?.sources.at(-1)?.address).toBe('reddit.com/r/selfhosted');
 });

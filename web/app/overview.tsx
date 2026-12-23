@@ -9,7 +9,7 @@ import { StatusBar, StatusBarLegend, StatusBarPlot, StatusBarTooltip } from '@/c
 import { NumberTicker } from '@/components/motion/number-ticker';
 import { EASE_OUT, SPRING_PRESS } from '@/lib/ease';
 import type { PageData } from '@/lib/store';
-import { ago, dateParts, NAMES, number, timeLeft } from '@/lib/text';
+import { ago, dateParts, endsSoon, NAMES, number, timeLeft } from '@/lib/text';
 import { cn } from '@/lib/utils';
 import { categoryHref, Link, listHref, Meta, Panel, storyHref, Tags, titleLang } from './parts';
 import { LastPage } from './story';
@@ -264,8 +264,8 @@ export function Overview({ data }: { data: Extract<PageData, { page: 'overview' 
                         </Link>
                       </h3>
                       <p className="text-xs text-muted-foreground">
-                        {story.dealValue ? <b className="font-medium text-foreground">{story.dealValue} · </b> : null}
-                        {timeLeft(story.expiresAt ?? now, now)}
+                        {story.dealValue ? <b className="font-medium text-primary">{story.dealValue} · </b> : null}
+                        <span className={cn(endsSoon(story.expiresAt ?? now, now) && 'font-medium text-warning')}>{timeLeft(story.expiresAt ?? now, now)}</span>
                       </p>
                     </div>
                   </li>

@@ -50,22 +50,10 @@ Bot chỉ trả lời chủ radar. Đổi xong có hiệu lực ngay, không c�
 | `/sothich` | Xem radar học được gì từ 👍 👎 |
 | `/caidat` | Link đăng nhập trang Cài đặt, dùng một lần trong 10 phút |
 
-- Trang **Cài đặt** (`/cai-dat`) chỉnh được từ khóa, ngưỡng báo, giờ gửi bản tin, việc học từ đánh giá, bật tắt nguồn và thêm nguồn RSS, kênh Telegram công khai hoặc subreddit (xem Reddit bên dưới). Phiên đăng nhập kéo dài 30 ngày; bấm Đăng xuất là thoát ở mọi trình duyệt.
+- Trang **Cài đặt** (`/cai-dat`) chỉnh được từ khóa, ngưỡng báo, giờ gửi bản tin, việc học từ đánh giá, bật tắt nguồn và thêm nguồn RSS hoặc kênh Telegram công khai. Phiên đăng nhập kéo dài 30 ngày; bấm Đăng xuất là thoát ở mọi trình duyệt.
 - Từ khóa khớp nguyên từ, có phân biệt dấu, so với cả tiêu đề gốc lẫn tiêu đề tiếng Việt.
 - Bấm 👍 hoặc 👎 dưới tin: từ 3 lần nghiêng về một phía cho cùng một nguồn hoặc cùng một tên trong tiêu đề, radar cộng hoặc trừ tối đa 2 điểm cho tin tương tự. Tin mức 5/5 và lỗ hổng CISA KEV không bao giờ bị trừ.
 - Những gì chỉnh ở đây nằm trong cơ sở dữ liệu và được ưu tiên hơn `config.yaml`, `sources.yaml`.
-
-### Reddit
-
-Đang tạm tắt, chờ Reddit duyệt. Reddit chặn chương trình không đăng nhập, nên radar chỉ đọc qua API chính thức bằng khóa của chủ radar. Tính tới tháng 12/2026, tài khoản thường không tự tạo được khóa mới, phải gửi đơn xin quyền và Reddit ưu tiên công cụ quản trị subreddit.
-
-Khi được duyệt:
-
-1. Làm thêm phần tự xóa bài đã bị gỡ trên Reddit, vì đơn đã hứa và radar chưa có.
-2. Tạo ứng dụng loại `script` tại https://www.reddit.com/prefs/apps, điền `REDDIT_CLIENT_ID` và `REDDIT_CLIENT_SECRET` vào `.env` trên máy chủ rồi khởi động lại radar.
-3. Vào **Cài đặt**, dán địa chỉ như `https://www.reddit.com/r/selfhosted`. Radar lấy bài từ 50 điểm trở lên trong ngày.
-
-Chưa có khóa thì mọi phần khác vẫn chạy bình thường.
 
 ## Dùng tin ở nơi khác
 

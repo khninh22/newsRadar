@@ -54,6 +54,9 @@ export function timeLeft(expiresAt: number, now: number): string {
   return days < 1 ? 'hết hạn trong hôm nay' : `còn ${days} ngày`;
 }
 
+/** The last day has come: worth a warning color. */
+export const endsSoon = (expiresAt: number, now: number) => expiresAt > now && expiresAt - now < DAY;
+
 export const language = (text: string) => (/\p{Script=Han}/u.test(text) ? 'zh' : 'en');
 
 /** Vietnamese for the texts built into the copied components. */

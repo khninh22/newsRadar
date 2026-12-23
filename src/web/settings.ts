@@ -4,7 +4,6 @@ import type { Db } from '../db.ts';
 import { parseItems } from '../fetchers.ts';
 import type { Http } from '../http.ts';
 import { addWord, removeWord } from '../keywords.ts';
-import { NO_REDDIT_KEY, redditFeed } from '../reddit.ts';
 import { learnTaste } from '../taste.ts';
 import { allSources, changeTuning, readTuning, thresholdsOf } from '../tuning.ts';
 import { CATEGORIES, type Category, type Source } from '../types.ts';
@@ -46,7 +45,7 @@ export function getSettings(db: Db, sources: Source[], config: Config, now: numb
       id: source.id,
       name: source.name,
       // Several feeds of one site share its name, so the path tells them apart.
-      address: source.url.replace(/^https?:\/\/(www\.)?/, '').replace(/^oauth\.(reddit\.com\/r\/\w+).*/, '$1').replace(/\/$/, ''),
+      address: source.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''),
       category: source.category,
       on: !tuning.off.includes(source.id),
       own: source.own === true,
@@ -64,8 +63,6 @@ export interface ChangeDeps {
 
 /** A public channel is read from its preview page; anything else has to be a feed. */
 function placeOf(address: string): Pick<Source, 'type' | 'url'> {
-  const subreddit = redditFeed(address);
-  if (subreddit) return { type: 'reddit', url: subreddit };
   const channel = /^https?:\/\/(?:www\.)?t\.me\/(?:s\/)?(\w{4,32})\/?$/i.exec(address)?.[1];
   return channel ? { type: 'telegram_public', url: `https://t.me/s/${channel}` } : { type: 'rss', url: address };
 }
@@ -85,14 +82,12 @@ async function addSource({ db, sources, http }: ChangeDeps, form: Record<string,
     const response = await http(source.url, { publicOnly: true, timeoutMs: 15_000 });
     if (response.status !== 200) return `Không mở được địa chỉ này (HTTP ${response.status}).`;
     body = response.body;
-  } catch (error) {
-    if (error instanceof Error && error.message === NO_REDDIT_KEY) return NO_REDDIT_KEY;
+  } catch {
     return 'Không mở được địa chỉ này từ máy chủ.';
   }
   try {
     await parseItems(source, body);
   } catch {
-    if (source.type === 'reddit') return 'Reddit không trả về bài viết nào từ nhóm này.';
     return source.type === 'rss' ? 'Địa chỉ này không phải RSS hay Atom. Hãy tìm link có chữ rss, feed hoặc atom của trang đó.' : 'Địa chỉ này không phải kênh Telegram công khai có bài viết.';
   }
   // Two presses at once may both get here.

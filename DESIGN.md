@@ -14,7 +14,8 @@ All colors are tokens on `:root` and `.dark`.
 - Greys are neutral, without a blue cast.
 - Blue (`--accent`, `#2563eb`, `#3b82f6` in the dark theme) is the only accent: the chosen tab and day, the main button, links under the pointer, bars. A second series in a chart is the light step of the same blue (`--accent-soft`), never grey.
 - Red means exploited, highest importance or an error. Green means a source works or a number rose. Amber means a limit is reached. None of them decorates.
-- Categories, prices, dates and weekdays have no color of their own.
+- Categories and weekdays have no color of their own. A deal's value is blue, and the head of its calendar page is filled blue so the date is found at a glance. A deal on its last day says so in amber. The count of exploited vulnerabilities in the menu is red while it is above zero.
+- In the dark theme hairlines are `#2c2c31` and the light blue step is `#2f5cab`: the owner found the earlier, darker ones too faint to see.
 - Text is at least 4.5:1 on its ground in both themes.
 
 Earlier versions with several mark colors were too colorful for the owner; do not bring those back.

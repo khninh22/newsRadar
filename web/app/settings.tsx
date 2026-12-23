@@ -219,7 +219,7 @@ function AddSource() {
   return (
     <form onSubmit={add} className="grid gap-3 rounded-xl border bg-card/50 p-4 sm:grid-cols-2 xl:grid-cols-[1fr_1.6fr_9rem_9rem_auto] xl:items-end">
       {field('Tên nguồn', <input name="name" required maxLength={60} autoComplete="off" className={FIELD} />)}
-      {field('Địa chỉ RSS, kênh Telegram hoặc subreddit', <input name="url" type="url" required maxLength={500} autoComplete="off" placeholder="https://" className={FIELD} />)}
+      {field('Địa chỉ RSS hoặc kênh Telegram', <input name="url" type="url" required maxLength={500} autoComplete="off" placeholder="https://" className={FIELD} />)}
       {field(
         'Mục',
         <select name="category" className={FIELD}>

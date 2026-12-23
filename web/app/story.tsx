@@ -6,7 +6,7 @@ import type { Detail, Digest, Story } from '../../src/web/queries.ts';
 import { BookmarkButton } from '@/components/motion/bookmark-button';
 import { CopyButton } from '@/components/motion/copy-button';
 import { EASE_OUT } from '@/lib/ease';
-import { dateParts, language, lastDay, number, timeLeft } from '@/lib/text';
+import { dateParts, endsSoon, language, lastDay, number, timeLeft } from '@/lib/text';
 import { cn } from '@/lib/utils';
 import { ButtonLink, Link, listHref, Meta, setSaved, storyHref, Tags, Time, titleLang } from './parts';
 
@@ -18,8 +18,8 @@ const ROW_LINK = 'font-medium underline-offset-4 transition-colors hover:text-pr
 export function LastPage({ expiresAt }: { expiresAt: number }) {
   const { date, month } = dateParts(new Date(expiresAt - 1).toISOString().slice(0, 10));
   return (
-    <span aria-hidden="true" className="grid w-11 shrink-0 overflow-hidden rounded-lg border bg-background text-center leading-none">
-      <i className="bg-card py-1 text-[0.6875rem] text-muted-foreground not-italic">Th {month}</i>
+    <span aria-hidden="true" className="grid w-11 shrink-0 overflow-hidden rounded-lg border border-border-strong bg-background text-center leading-none">
+      <i className="bg-primary py-1 text-[0.6875rem] font-medium text-primary-foreground not-italic">Th {month}</i>
       <b className="py-1.5 text-base tabular-nums">{date}</b>
     </span>
   );
@@ -75,8 +75,8 @@ export function DigestPane({ digest: { top, ending }, filter, now }: { digest: D
                 <div className="min-w-0 space-y-1">
                   <Title story={story} filter={filter} />
                   <p className="text-xs text-muted-foreground">
-                    {story.dealValue ? <b className="font-medium text-foreground">{story.dealValue} · </b> : null}
-                    {timeLeft(story.expiresAt ?? now, now)}
+                    {story.dealValue ? <b className="font-medium text-primary">{story.dealValue} · </b> : null}
+                    <span className={cn(endsSoon(story.expiresAt ?? now, now) && 'font-medium text-warning')}>{timeLeft(story.expiresAt ?? now, now)}</span>
                   </p>
                 </div>
               </li>
@@ -148,7 +148,7 @@ export function StoryPane({ story, stories, filter, now }: { story: Detail; stor
                 <span>
                   Đến hết {lastDay.format(story.expiresAt - 1)}
                   <br />
-                  {timeLeft(story.expiresAt, now)}
+                  <span className={cn(endsSoon(story.expiresAt, now) && 'font-medium text-warning')}>{timeLeft(story.expiresAt, now)}</span>
                 </span>
               </div>
             )}

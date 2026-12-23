@@ -38,7 +38,7 @@ export function setTheme(theme: Theme) {
   void send('/prefs', { theme }).catch(() => {});
 }
 
-function NavItem({ href, icon: Icon, name, count, active, dim = false, onGo }: { href: string; icon?: LucideIcon; name: string; count?: number; active: boolean; dim?: boolean; onGo?: () => void }) {
+function NavItem({ href, icon: Icon, name, count, active, dim = false, alarm = false, onGo }: { href: string; icon?: LucideIcon; name: string; count?: number; active: boolean; dim?: boolean; alarm?: boolean; onGo?: () => void }) {
   return (
     <li>
       <Link
@@ -48,9 +48,9 @@ function NavItem({ href, icon: Icon, name, count, active, dim = false, onGo }: {
         className={cn('group relative flex h-8 items-center gap-2.5 rounded-md px-2 text-[0.8125rem] transition-colors duration-200 pointer-coarse:h-11', active ? 'font-medium text-foreground' : 'text-foreground/75 hover:text-foreground')}
       >
         {active ? <motion.span layoutId="nav" transition={SPRING_LAYOUT} className="absolute inset-0 rounded-md bg-card" /> : <span className="absolute inset-0 rounded-md bg-card/70 opacity-0 transition-opacity duration-200 group-hover:opacity-100" />}
-        {Icon ? <Icon className={cn('relative size-4 shrink-0 transition-transform duration-300 ease-out group-hover:scale-110', active ? 'text-primary' : 'text-muted-foreground')} /> : null}
+        {Icon ? <Icon className={cn('relative size-4 shrink-0 transition-transform duration-300 ease-out group-hover:scale-110', alarm ? 'text-danger' : active ? 'text-primary' : 'text-muted-foreground')} /> : null}
         <span className="relative min-w-0 flex-1 truncate">{name}</span>
-        {count === undefined ? null : <Count className={cn('relative', dim && 'opacity-50')}>{number(count)}</Count>}
+        {count === undefined ? null : <Count className={cn('relative', dim && 'opacity-50', alarm && 'font-medium text-danger')}>{number(count)}</Count>}
       </Link>
     </li>
   );
@@ -82,7 +82,7 @@ function SideNav({ data, id, onGo }: { data: PageData; id: string; onGo?: () => 
           <ul className="space-y-px">
             {menu.views.map(({ view, count }) => {
               const chosen = onList && filter.view === view;
-              return <NavItem key={view} href={listHref(filter, { view: chosen ? null : view })} icon={VIEW_ICONS[view]} name={VIEW_NAMES[view]} count={count} active={chosen} dim={count === 0} onGo={onGo} />;
+              return <NavItem key={view} href={listHref(filter, { view: chosen ? null : view })} icon={VIEW_ICONS[view]} name={VIEW_NAMES[view]} count={count} active={chosen} dim={count === 0} alarm={view === 'exploited' && count > 0} onGo={onGo} />;
             })}
           </ul>
           <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={cn(HEADING, 'flex w-full items-center gap-1.5 text-left hover:text-foreground')}>

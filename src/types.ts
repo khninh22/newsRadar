@@ -9,7 +9,6 @@ export const SOURCE_TYPES = [
   'openrouter_free',
   'github_trending',
   'telegram_public',
-  'reddit',
 ] as const;
 export type SourceType = (typeof SOURCE_TYPES)[number];
 

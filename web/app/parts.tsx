@@ -6,7 +6,7 @@ import type { Story } from '../../src/web/queries.ts';
 import { toast } from '@/components/motion/animated-toast-stack';
 import { SPRING_PRESS } from '@/lib/ease';
 import { go, here, type PageData, patch, send } from '@/lib/store';
-import { ago, fullTime, language, NAMES, number, timeLeft } from '@/lib/text';
+import { ago, endsSoon, fullTime, language, NAMES, number, timeLeft } from '@/lib/text';
 import { cn } from '@/lib/utils';
 
 const plainClick = (event: React.MouseEvent) => !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
@@ -123,7 +123,7 @@ export function Tags({ story, now }: { story: Story; now: number }) {
           Mã <code className="font-mono">{story.dealCode}</code>
         </span>
       ) : null}
-      {story.expiresAt === null ? null : <span className={cn(TAG, 'bg-card text-muted-foreground')}>{timeLeft(story.expiresAt, now)}</span>}
+      {story.expiresAt === null ? null : <span className={cn(TAG, endsSoon(story.expiresAt, now) ? 'bg-warning/12 text-warning' : 'bg-card text-muted-foreground')}>{timeLeft(story.expiresAt, now)}</span>}
     </p>
   );
 }
