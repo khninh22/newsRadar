@@ -443,3 +443,12 @@ test('a form far larger than any real one is refused', async () => {
   expect((await post(`/s/${id}/save`, { on: '1', back: `/${'x'.repeat(200_000)}` })).status).toBe(413);
   expect(await listed('/?view=saved')).toEqual([]);
 });
+
+test('the actions of a story sit together right under its summary', async () => {
+  const { body } = await get(`/s/${add()}`);
+  const bar = /<div class="detail-bar">([\s\S]*?)<\/div>/.exec(body)?.[1] ?? '';
+  expect(bar).toContain('Đóng');
+  expect(bar).not.toMatch(/class="save"|copy/);
+  const actions = /<p class="body">[^<]*<\/p>\s*<div class="actions">([\s\S]*?)<\/div>/.exec(body)?.[1] ?? '';
+  expect(actions).toMatch(/Đọc bài gốc[\s\S]*class="save"[\s\S]*Chép link/);
+});

@@ -57,6 +57,7 @@ const ICONS = {
   alerted: html`<path d="M6 9a6 6 0 0 1 12 0c0 6 2.500 7 2.500 7h-17S6 15 6 9M10 20a2 2 0 0 0 4 0" />`,
   close: html`<path d="M6 6l12 12M18 6 6 18" />`,
   code: html`<path d="M4 7h16v3.500a1.500 1.500 0 0 0 0 3V17H4v-3.500a1.500 1.500 0 0 0 0-3zM14 7v10" />`,
+  done: html`<path d="m5 12.500 4.500 4.500L19 7.500" />`,
   down: html`<path d="m7 10 5 5 5-5" />`,
   ending: html`<circle cx="12" cy="12" r="8.500" /><path d="M12 7v5l3 2" />`,
   exploited: html`<path d="M12 3 2.500 20h19zM12 10v4M12 17v.01" />`,
@@ -71,6 +72,9 @@ const ICONS = {
   search: html`<circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" />`,
 };
 const icon = (name: keyof typeof ICONS) => html`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+
+/** Two drawings on top of each other; the style sheet moves from the first to the second. */
+const pair = (name: string, first: keyof typeof ICONS, second: keyof typeof ICONS) => html`<i class="${name}">${icon(first)}${icon(second)}</i>`;
 
 /** Only what is worth stopping for gets a flag. The number itself is on the story. */
 const flag = (importance: number | null) =>
@@ -158,7 +162,7 @@ function rail(shell: Shell): Html {
 
 const head = (title: string, version: string) => html`<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f6f7f7">
+<meta name="theme-color" content="#eef1f4">
 <title>${title} · News Radar</title>
 <link rel="stylesheet" href="/assets/style.css?v=${version}">
 <link rel="icon" href="/assets/icon.svg?v=${version}" type="image/svg+xml">`;
@@ -244,7 +248,7 @@ function row(shell: Shell, story: Story, selected: boolean, byDay: boolean, now:
         ${shell.summaries && story.summary ? html`<p class="summary">${story.summary}</p>` : ''}
         ${meta(story, now, filter.category === null, false)}
       </div>
-      <form class="keep" action="/s/${story.id}/save" method="post"><input type="hidden" name="back" value="${shell.page === 'detail' ? `${HOME}${filterQuery(filter, { page: filter.page })}` : shell.here}"><button name="on" value="${story.saved ? 0 : 1}" aria-pressed="${String(story.saved)}" title="${story.saved ? 'Bỏ lưu' : 'Lưu tin'}"><span class="sr">Lưu: ${story.title}</span>${icon('saved')}</button></form>
+      <form class="keep" action="/s/${story.id}/save" method="post"><input type="hidden" name="back" value="${shell.page === 'detail' ? `${HOME}${filterQuery(filter, { page: filter.page })}` : shell.here}"><button name="on" value="${story.saved ? 0 : 1}" aria-pressed="${String(story.saved)}" title="${story.saved ? 'Bỏ lưu' : 'Lưu tin'}"><span class="sr">Lưu: ${story.title}</span>${pair('ink', 'saved', 'saved')}</button></form>
     </li>`;
 }
 
@@ -331,8 +335,6 @@ function detailPane(shell: Shell, list: StoryList, story: Detail, now: number): 
     <div class="detail-bar">
       <a class="tool back" href="${HOME}${query}">${icon('close')}Đóng</a>
       ${step(list.stories[place - 1], 'prev', 'Tin trước')}${step(list.stories[place + 1], 'next', 'Tin sau')}
-      <button class="tool copy" type="button" data-copy-path="/s/${story.id}" title="Chép link tin này">${icon('link')}<span>Chép link</span></button>
-      <form class="save" action="/s/${story.id}/save${query}" method="post"><button class="tool" name="on" value="${story.saved ? 0 : 1}" aria-pressed="${String(story.saved)}">${icon('saved')}${story.saved ? 'Đã lưu' : 'Lưu'}</button></form>
     </div>
     <article>
     ${meta(story, now, true, true)}
@@ -351,7 +353,11 @@ function detailPane(shell: Shell, list: StoryList, story: Detail, now: number): 
         : ''
     }
     <p class="body">${story.summary}</p>
-    <a class="button primary" href="${story.link}" target="_blank" rel="noopener noreferrer">Đọc bài gốc${icon('out')}</a>
+    <div class="actions">
+      <a class="button primary" href="${story.link}" target="_blank" rel="noopener noreferrer">Đọc bài gốc${pair('go', 'out', 'out')}</a>
+      <form class="save" action="/s/${story.id}/save${query}" method="post"><button class="tool" name="on" value="${story.saved ? 0 : 1}" aria-pressed="${String(story.saved)}">${pair('ink', 'saved', 'saved')}<span>${story.saved ? 'Đã lưu' : 'Lưu'}</span></button></form>
+      <button class="tool copy" type="button" data-copy-path="/s/${story.id}" title="Chép link tin này">${pair('swap', 'link', 'done')}<span>Chép link</span></button>
+    </div>
     ${story.reason || story.importance !== null ? html`<section class="why"><h2>Vì sao đáng chú ý</h2>${story.reason ? html`<p>${story.reason}</p>` : ''}${story.importance === null ? '' : html`<p class="hint">Mức quan trọng ${story.importance}/5, do AI chấm.</p>`}</section>` : ''}
     ${story.cves.length > 0 ? html`<section><h2>Mã lỗ hổng</h2><ul class="cves">${story.cves.map((cve) => html`<li><a class="chip" href="${HOME}?q=${cve}" title="Tìm mọi tin về ${cve}">${cve}</a></li>`)}</ul></section>` : ''}
     <section><h2>Nguồn đưa tin</h2><ul class="sources">${story.articles.map(

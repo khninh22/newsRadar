@@ -3,3 +3,4 @@ data/
 .env
 .cloudflare/
 *.log
+.playwright-mcp/

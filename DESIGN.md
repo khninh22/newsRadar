@@ -10,8 +10,8 @@ A calm reading app: menu, list and story side by side. The strip of seven days f
 
 The page is grey, white and ink. All colors are tokens on `:root`, each with a light and a dark value through `light-dark()`. Earlier versions with a green menu and blue, red and gold marks were too colorful for the owner; do not bring those back.
 
-- The menu (`--rail`) is a light grey, split from the list by one line.
-- Green (`--accent`) is the only accent: selection, today, the main button.
+- The menu (`--rail`) lies flat on a cool light grey, near black in the dark theme. The list and the side pane are raised panels (`--pane`) with 16px corners and 12px between them.
+- Green (`--accent`) is the only accent: the chosen day, today, saved marks, the main button.
 - Red (`--danger`) means exploited, highest importance or an error. Nothing else.
 - Categories, prices, dates and weekdays have no color of their own. Weight and position tell them apart.
 - Text is at least 4.5:1 on its ground in both themes.
@@ -37,6 +37,16 @@ Be Vietnam Pro in 400, 500, 600 and 700. Body .9375rem, row titles 1rem, story t
 ## Rules
 
 - A mark appears only when it changes what the reader does.
-- No category bars, no cards around rows, no pictures. Rows are split by one line.
+- No category bars, no card around a single row, no pictures. Rows are split by one line; the open story is a rounded block without lines.
+- What can be done with a story is one row of buttons right under its summary.
 - Icons are drawn in `ICONS`, 24px grid, 1.8 stroke, round ends.
-- Motion is limited to color, position of controls and a small give on press, 150 ms at most.
+
+## Motion
+
+Buttons answer clearly; the owner asked for this and found a first, fainter version not noticeable. Nothing moves by itself, and `prefers-reduced-motion` switches everything off.
+
+- One choice out of a few (sections, theme): the thumb slides from the old choice. These load a new page, so `moveControls` in [app.js](src/web/app.js) remembers the last place.
+- A chosen day opens up in place. The switch slides.
+- Save: the bookmark fills from below, jumps and sends out a ring (`.burst`, only after a click). It shows at once, before the server answers.
+- Copy: the chain turns into a tick being drawn. Original article: the arrow leaves and a new one arrives.
+- Main buttons rise 3px under the mouse and shrink to 90% when pressed. Up to .6 s in all.

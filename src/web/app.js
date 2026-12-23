@@ -5,8 +5,46 @@ const pane = () => document.querySelector('.detail');
 const listHref = () => pane()?.querySelector('.back').href;
 const CHECK_EVERY = 5 * 60_000;
 let latest = 0;
+let latestSave = 0;
 
 document.documentElement.classList.add('js');
+
+/** Choosing a section, a day or a setting loads a new page. What was chosen on the last one tells where to move from. */
+function moveControls() {
+  const chosen = { tabs: '.tabs [aria-current]', theme: '.theme [aria-pressed="true"]', day: '.strip [aria-current]', summary: '.toggle[name="summary"]' };
+  const place = (selector) => {
+    const control = document.querySelector(selector);
+    // Counts change the widths, so the place alone does not tell whether another one was chosen.
+    return control?.offsetWidth ? { name: control.firstChild.textContent, left: control.offsetLeft, width: control.offsetWidth } : null;
+  };
+  const now = {
+    tabs: place(chosen.tabs),
+    theme: place(chosen.theme),
+    day: document.querySelector(chosen.day)?.dataset.day ?? '',
+    summary: document.querySelector(chosen.summary)?.getAttribute('aria-pressed') ?? '',
+  };
+  let before;
+  try {
+    before = JSON.parse(sessionStorage.getItem('controls'));
+    sessionStorage.setItem('controls', JSON.stringify(now));
+  } catch {
+    // Storage is switched off: controls change without moving.
+  }
+  if (!before || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const move = (name, pseudoElement, frames, easing) => document.querySelector(chosen[name]).animate(frames, { duration: 420, easing, pseudoElement });
+  for (const name of ['tabs', 'theme']) {
+    const [from, to] = [before[name], now[name]];
+    if (!from || !to || from.name === to.name) continue;
+    move(name, '::before', { left: [`${from.left - to.left}px`, '0px'], right: [`${to.left + to.width - from.left - from.width}px`, '0px'] }, 'cubic-bezier(.3, 1.35, .5, 1)');
+  }
+  if (now.day && now.day !== before.day) move('day', '::before', { opacity: [0, 1, 1], transform: ['scale(.4)', 'scale(1.06)', 'none'] }, 'ease-out');
+  if (now.summary && before.summary && now.summary !== before.summary) {
+    const ends = ['translateX(0)', 'translateX(14px)'];
+    move('summary', '::after', { transform: now.summary === 'true' ? ends : ends.reverse() }, 'cubic-bezier(.3, 1.5, .5, 1)');
+  }
+}
+moveControls();
+
 document.querySelector('.filters')?.addEventListener('change', (event) => event.currentTarget.requestSubmit());
 
 // The chosen quick view may be past the edge of a narrow screen.
@@ -27,6 +65,15 @@ function setPage(name, title) {
   document.title = title;
   // "Tới nội dung chính" leads to the story when one is open.
   document.querySelector('.list').id = name === 'list' ? 'main' : '';
+}
+
+/** The button of an open story and the one in the list show the same mark. */
+function setSaved(form, on) {
+  const button = form.querySelector('button');
+  button.value = on ? 0 : 1;
+  button.setAttribute('aria-pressed', String(on));
+  if (form.matches('.save')) button.querySelector('span').textContent = on ? 'Đã lưu' : 'Lưu';
+  else button.title = on ? 'Bỏ lưu' : 'Lưu tin';
 }
 
 /** Takes the marks of every row and the quick view numbers from a freshly loaded page. */
@@ -59,9 +106,9 @@ const fetchPage = async (href, options) => {
   return new DOMParser().parseFromString(await response.text(), 'text/html');
 };
 
-async function load(href, options) {
+async function load(href) {
   const request = ++latest;
-  const page = await fetchPage(href, options);
+  const page = await fetchPage(href);
   // A newer choice was made while this one was loading.
   if (request !== latest) return false;
   show(page);
@@ -96,11 +143,11 @@ document.addEventListener('click', async (event) => {
     const before = copy.dataset.words ?? (copy.dataset.words = words.textContent);
     const text = copy.dataset.copy ?? new URL(copy.dataset.copyPath, location.href).href;
     const done = await navigator.clipboard.writeText(text).then(
-      () => 'Đã chép',
-      () => 'Không chép được',
+      () => true,
+      () => false,
     );
-    words.textContent = done;
-    copy.classList.add('said');
+    words.textContent = done ? 'Đã chép' : 'Không chép được';
+    copy.classList.toggle('said', done);
     setTimeout(() => {
       words.textContent = before;
       copy.classList.remove('said');
@@ -119,15 +166,16 @@ document.addEventListener('submit', async (event) => {
   if (!form.matches('.save, .keep')) return;
   event.preventDefault();
   const button = form.querySelector('button');
+  const on = button.value === '1';
   const options = { method: 'POST', body: new URLSearchParams({ ...Object.fromEntries(new FormData(form)), on: button.value }) };
+  // Shown at once; the answer brings the numbers of the menu, and a failure brings back the truth.
+  const { pathname } = new URL(form.action);
+  for (const same of document.querySelectorAll('.save, .keep')) if (new URL(same.action).pathname === pathname) setSaved(same, on);
+  button.classList.toggle('burst', on);
+  const request = ++latestSave;
   try {
-    if (form.matches('.save')) {
-      if (await load(form.action, options)) pane().querySelector('.save button').focus();
-      return;
-    }
-    refresh(await fetchPage(form.action, options));
-    // The same story may be open beside the list.
-    if (pane()?.querySelector('.save').action.split('?')[0] === form.action) await load(location.href);
+    const page = await fetchPage(form.action, options);
+    if (request === latestSave) refresh(page);
   } catch {
     location.reload();
   }
