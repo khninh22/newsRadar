@@ -12,7 +12,7 @@ import type { Config } from '../config.ts';
 import type { Db } from '../db.ts';
 import type { Http } from '../http.ts';
 import { isOwner, SESSION_LIFE, signIn, signOut } from '../owner.ts';
-import type { Source } from '../types.ts';
+import { DAY, type Source } from '../types.ts';
 import { ensureVisitor, findVisitor, isToken, NOBODY, newToken } from '../visitors.ts';
 import { type Filter, filterQuery, HOME, NO_FILTER, OVERVIEW, parseFilter, SETTINGS, THEMES } from './filter.ts';
 import { addOutputs } from './outputs.ts';
@@ -48,6 +48,9 @@ const STORY = '/s/:id{[0-9]{1,15}}';
 const VISITOR = 'visitor';
 const OWNER = 'owner';
 const YEAR_SECONDS = 365 * 24 * 60 * 60;
+/** Many phones share one address, so this is far above what a household needs. */
+const NEW_BROWSERS_A_DAY = 50;
+const CROWDED = 'crowded';
 /** The forms here hold a few short fields and the path to go back to. */
 const MAX_FORM_BYTES = 8 * 1024;
 /** The browser app, made by `npm run build` from the folder `web`. */
@@ -81,6 +84,26 @@ export function createApp({ db, sources, config, now, log, http, address = `http
   const app = new Hono<Env>();
   const byOwner = (c: Context<Env>) => isOwner(db, getCookie(c, OWNER) ?? '', now());
   if (!files.has('app.js')) log?.('Web: chưa có giao diện, hãy chạy "npm run build"');
+  const joined = new Map<string, number>();
+  let joinedOn = 0;
+  /**
+   * The row of this browser, made now if it has none. A made-up browser that saves a story is never cleared,
+   * so one address may add only so many a day. The address is set by the Pages worker, never by the reader.
+   */
+  const visitorOf = (c: Context<Env>): number | typeof CROWDED => {
+    if (c.var.visitor !== NOBODY) return c.var.visitor;
+    const from = (open && c.req.header('x-client-ip')) || '';
+    const day = Math.floor(now() / DAY);
+    if (day !== joinedOn) {
+      joined.clear();
+      joinedOn = day;
+    }
+    const made = joined.get(from) ?? 0;
+    if (from && made >= NEW_BROWSERS_A_DAY) return CROWDED;
+    const visitor = ensureVisitor(db, c.var.token, now());
+    if (from && visitor !== NOBODY) joined.set(from, made + 1);
+    return visitor;
+  };
   /** Data alone for the app that is already open, a whole page for a new visit. */
   const send = (c: Context<Env>, own: Own, filter: Filter = NO_FILTER, status: 200 | 404 = 200) => {
     const data = {
@@ -164,7 +187,8 @@ export function createApp({ db, sources, config, now, log, http, address = `http
     const id = Number(c.req.param('id'));
     if (!getDetail(db, id, c.var.visitor)) return c.notFound();
     // A program that opens links keeps no cookie and must not leave a row behind.
-    if (getCookie(c, VISITOR) === c.var.token) c.set('visitor', ensureVisitor(db, c.var.token, now()));
+    const mine = getCookie(c, VISITOR) === c.var.token ? visitorOf(c) : NOBODY;
+    if (mine !== CROWDED) c.set('visitor', mine);
     if (c.var.visitor !== NOBODY) markRead(db, c.var.visitor, id, now());
     const story = getDetail(db, id, c.var.visitor);
     if (!story) return c.notFound();
@@ -177,7 +201,8 @@ export function createApp({ db, sources, config, now, log, http, address = `http
     const id = Number(c.req.param('id'));
     if (!getDetail(db, id, c.var.visitor)) return c.notFound();
     const { on, back } = await c.req.parseBody();
-    const visitor = ensureVisitor(db, c.var.token, now());
+    const visitor = visitorOf(c);
+    if (visitor === CROWDED) return c.text('Mạng của bạn đã mở quá nhiều trình duyệt mới hôm nay, hãy thử lại vào ngày mai.', 429);
     if (visitor === NOBODY) return c.text('Đang có quá nhiều người lưu tin, hãy thử lại sau.', 503);
     setSaved(db, visitor, id, on === '1' ? now() : null);
     if (back !== undefined) return c.redirect(localPath(back), 303);

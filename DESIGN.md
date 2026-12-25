@@ -45,7 +45,7 @@ Be Vietnam Pro in 400, 500 and 600. Body 14px; menu, buttons and labels 13px; no
 - No pictures. Rows have no card of their own; the open row has a grey ground and a blue bar.
 - What can be done with a story is one row of buttons right under its summary.
 - Icons come from lucide, 16px.
-- Components copied from beUI (MIT) keep their licence in [web/components/LICENSE-beui.txt](web/components/LICENSE-beui.txt). PaceUI was studied for layout only; none of its code is here.
+- Components copied from beUI (MIT), in `web/components` and `web/lib`, keep their licence in [web/components/LICENSE-beui.txt](web/components/LICENSE-beui.txt). PaceUI was studied for layout only; none of its code is here.
 
 ## Motion
 

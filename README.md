@@ -126,7 +126,7 @@ Pages: **Tin** (`/tin`, the list), **Tổng quan** (`/tong-quan`, overview), a s
 - **Quick views:** hot, important, exploited, has a code, ending soon, alerted on Telegram, saved.
 - **Hot** ranks the stories of the last 3 days by the number of sources that carry them, then by points on Hacker News (from 100 points on, one source is enough).
 - **The strip of days** above the list filters by day. The small number is the count of that day.
-- **Saved and read marks** belong to each browser. They are lost when cookies are cleared or the web is not opened for 90 days. A saved story is not removed after 90 days.
+- **Saved and read marks** belong to each browser. One network address can start at most 50 new browsers a day. They are lost when cookies are cleared or the web is not opened for 90 days. A saved story is not removed after 90 days.
 - **A flag** under the time means importance 4 of 5; a red flag means 5 of 5.
 - **Minor stories** (1 or 2 of 5) are hidden. The switch **Tin nhỏ** shows them. Search and Saved always show everything.
 - **A story page** shows the original title, the summary, the main points, the reason for the rating, the facts, every source, what the community says and related stories.
@@ -203,7 +203,7 @@ Deploying builds the web app on your computer, sends the files and restarts the 
 
 **Nothing.** Checked on 22 December 2026.
 
-- **Oracle:** the account is **Pay As You Go** with a card, so anything above the free amount is billed. There is one machine (A1, 2 OCPU, 12 GB RAM) and one 200 GB disk in Singapore, exactly the Always Free amount. Do not raise the shape, and do not add machines, disks or disk backups.
+- **Oracle:** one machine and one disk, within the Always Free amount. Anything above that amount can be billed, so do not raise the shape, and do not add machines, disks or disk backups.
 - **Cloudflare:** the Free plan. When 100,000 requests are used up, the web shows a resting page (`404.html`) until 7:00 in the morning, and nothing is charged. Do not turn on Workers Paid.
 - **Gemini and Groq:** free tiers, without billing. Do not add a card. `config.yaml` also caps requests and tokens a day.
 
@@ -233,7 +233,7 @@ sudo systemctl start news-radar
 - The web is a React app in `web/`. `npm run build` builds it into `dist/web`; `npm test` and `deploy/deploy.sh` do this by themselves. With `npm start` before a build, the web has no interface.
 - How to build a similar dashboard for another project: [docs/khuon-dashboard.md](docs/khuon-dashboard.md).
 
-Built with Node.js 24, TypeScript, SQLite (better-sqlite3), Hono, grammY, croner and zod on the server; React 19, Vite, Tailwind CSS 4, Motion and lucide in the browser; Vitest for tests. Some interface components are copied from beUI under the MIT licence ([web/components/LICENSE-beui.txt](web/components/LICENSE-beui.txt)).
+Built with Node.js 24, TypeScript, SQLite (better-sqlite3), Hono, grammY, croner and zod on the server; React 19, Vite, Tailwind CSS 4, Motion and lucide in the browser; Vitest for tests. Some interface components in `web/components` and `web/lib` are copied from beUI under the MIT licence ([web/components/LICENSE-beui.txt](web/components/LICENSE-beui.txt)).
 
 ### Layout of the code
 
@@ -380,7 +380,7 @@ Các trang: **Tin** (`/tin`, danh sách), **Tổng quan** (`/tong-quan`), trang 
 - **Lọc nhanh:** đang nóng, quan trọng, đang bị khai thác, có mã, sắp hết hạn, đã báo Telegram, đã lưu.
 - **Đang nóng** xếp tin 3 ngày qua theo số nguồn cùng đưa, rồi tới số điểm trên Hacker News (từ 100 điểm trở lên thì một nguồn cũng tính).
 - **Dải lịch** trên danh sách lọc theo ngày. Số nhỏ là số tin của ngày đó.
-- **Tin đã lưu và đã đọc** là riêng của từng trình duyệt, mất khi xóa cookie hoặc không mở web quá 90 ngày. Tin đã lưu không bị xóa sau 90 ngày.
+- **Tin đã lưu và đã đọc** là riêng của từng trình duyệt (mỗi địa chỉ mạng mở được tối đa 50 trình duyệt mới một ngày), mất khi xóa cookie hoặc không mở web quá 90 ngày. Tin đã lưu không bị xóa sau 90 ngày.
 - **Lá cờ** dưới giờ đăng nghĩa là tin được chấm 4/5; cờ đỏ là 5/5.
 - **Tin nhỏ** (1/5 hoặc 2/5) không hiện. Bật công tắc **Tin nhỏ** để xem. Tìm kiếm và mục Đã lưu luôn hiện mọi tin.
 - **Trang một tin** có tiêu đề gốc, tóm tắt, ý chính, lý do chấm điểm, dữ kiện, từng nguồn đưa tin, cộng đồng nói gì và tin liên quan.
@@ -457,7 +457,7 @@ Lệnh đưa lên dựng ứng dụng web trên máy bạn, gửi file đi và k
 
 **0 đồng.** Kiểm tra ngày 22/12/2026.
 
-- **Oracle:** tài khoản là **Pay As You Go**, có gắn thẻ, nên dùng quá mức miễn phí là bị tính tiền. Hiện có một máy (A1, 2 OCPU, 12 GB RAM) và một ổ 200 GB ở Singapore, vừa đúng mức Always Free. Đừng tăng cấu hình, đừng tạo thêm máy, ổ đĩa hay bản sao lưu ổ đĩa.
+- **Oracle:** một máy và một ổ đĩa, nằm trong mức Always Free. Dùng quá mức đó có thể bị tính tiền, nên đừng tăng cấu hình, đừng tạo thêm máy, ổ đĩa hay bản sao lưu ổ đĩa.
 - **Cloudflare:** gói Free. Hết 100.000 lượt thì web hiện trang tạm nghỉ (`404.html`) tới 7 giờ sáng, không tính tiền. Đừng bật Workers Paid.
 - **Gemini và Groq:** hạng miễn phí, chưa bật thanh toán. Đừng thêm thẻ. `config.yaml` còn chặn cứng số lượt và token mỗi ngày.
 
@@ -487,7 +487,7 @@ File `.env` và `tunnel.env` không nằm trong bản sao lưu. Hãy giữ bản
 - Giao diện web là ứng dụng React trong thư mục `web/`. `npm run build` dựng nó vào `dist/web`; `npm test` và `deploy/deploy.sh` tự chạy bước này. Chạy `npm start` mà chưa dựng thì web không có giao diện.
 - Cách dựng một dashboard tương tự cho dự án khác: [docs/khuon-dashboard.md](docs/khuon-dashboard.md).
 
-Dùng Node.js 24, TypeScript, SQLite (better-sqlite3), Hono, grammY, croner và zod ở máy chủ; React 19, Vite, Tailwind CSS 4, Motion và lucide ở trình duyệt; Vitest để test. Một số thành phần giao diện chép từ beUI theo giấy phép MIT ([web/components/LICENSE-beui.txt](web/components/LICENSE-beui.txt)).
+Dùng Node.js 24, TypeScript, SQLite (better-sqlite3), Hono, grammY, croner và zod ở máy chủ; React 19, Vite, Tailwind CSS 4, Motion và lucide ở trình duyệt; Vitest để test. Một số thành phần giao diện trong `web/components` và `web/lib` chép từ beUI theo giấy phép MIT ([web/components/LICENSE-beui.txt](web/components/LICENSE-beui.txt)).
 
 ### Bố cục mã
 

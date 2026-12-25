@@ -14,6 +14,9 @@ export default {
     }
     const agent = request.headers.get('user-agent') ?? '';
     if (CRAWLERS.test(agent) && !WELCOME.test(agent) && !FOR_PROGRAMS.test(pathname)) return new Response('Crawlers are not allowed here, see /robots.txt\n', { status: 403 });
-    return env.TIN.fetch(request);
+    // The radar counts new browsers per address. Whatever the reader sent under this name is replaced.
+    const passed = new Request(request);
+    passed.headers.set('x-client-ip', request.headers.get('cf-connecting-ip') ?? '');
+    return env.TIN.fetch(passed);
   },
 };

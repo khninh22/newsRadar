@@ -117,6 +117,31 @@ test('a backup can be opened again, and only the newest 7 stay', async () => {
   expect(readdirSync(dir).sort()).toEqual(['notes.txt', ...[3, 4, 5, 6, 7, 8].map((day) => `radar-2026-12-0${day}.db`), 'radar-2026-12-20.db']);
 });
 
+test('one address can make only 50 new browsers a day', async () => {
+  const { storyId } = addArticle(db, source(), item(), NOW, { silent: false });
+  let time = NOW;
+  const one = createApp({ db, sources: [source()], config: loadConfig('config.yaml'), now: () => time, open: true });
+  const saveFrom = (ip: string, cookie = '') =>
+    one.request(`${HOST}/s/${storyId}/save`, { method: 'POST', body: new URLSearchParams({ on: '1' }), headers: { origin: HOST, 'x-client-ip': ip, ...(cookie && { cookie }) } });
+
+  const first = await saveFrom('203.0.113.7');
+  expect(first.status).toBe(303);
+  for (let n = 2; n <= 50; n++) expect((await saveFrom('203.0.113.7')).status).toBe(303);
+  expect((await saveFrom('203.0.113.7')).status).toBe(429);
+  expect(visitors()).toBe(50);
+
+  // A browser that is already known, and another address, are not held back.
+  expect((await saveFrom('203.0.113.7', cookieOf(first))).status).toBe(303);
+  expect((await saveFrom('203.0.113.8')).status).toBe(303);
+  // Opening a story does not make a row either once the address is over its share.
+  const token = `visitor=${newToken()}`;
+  await one.request(`${HOST}/s/${storyId}`, { headers: { cookie: token, 'x-client-ip': '203.0.113.7' } });
+  expect(visitors()).toBe(51);
+
+  time = NOW + DAY;
+  expect((await saveFrom('203.0.113.7')).status).toBe(303);
+});
+
 test('when the table is full, the browser idle longest without saved stories makes room', () => {
   const { storyId } = addArticle(db, source(), item(), NOW, { silent: false });
   const fill = db.prepare('INSERT INTO visitors (id, hash, seen_at) VALUES (?, ?, ?)');

@@ -23,7 +23,7 @@ batching:
     tech: 20
 
 # Thử lần lượt từ trên xuống. Hạn mức lấy từ trang Limits trong tài khoản của bạn:
-# các con số dưới đây xem ngày 22/12/2026. Groq cho 100 lượt/ngày, Gemini Flash Lite cho 500, ở đây để 400 vì các khóa khác cùng dự án dùng chung.
+# các con số dưới đây xem ngày 22/12/2026. Groq cho 100 lượt/ngày, Gemini Flash Lite cho 500, ở đây để 400 để chừa phần dự phòng.
 ai:
   providers:
     - id: groq
