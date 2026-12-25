@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/logo.svg" width="96" height="96" alt="News Radar">
+<img src="docs/images/logo.png" width="96" height="96" alt="News Radar">
 
 # News Radar
 
